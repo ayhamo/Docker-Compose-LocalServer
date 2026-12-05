@@ -40,10 +40,16 @@ Setting up a fresh machine? Follow **[Tutorial for new server.md](Tutorial%20for
   - **`tcp_slow_start_after_idle = 0` and `tcp_notsent_lowat = 16384`** (`/etc/sysctl.d/90-tcp-tuning.conf`): connections keep their speed after a pause, and HTTP/2 can send urgent parts first. A container gets its own copy of these settings, so NPM, which sends every page to remote clients, sets them again under `sysctls:` in its compose file. BBR does carry into containers.
   - **AdGuard `upstream_mode: parallel`:** asks Cloudflare and Quad9 at once and uses the first answer (uncached lookups 21 ms on average instead of 25, worst case 35 ms instead of 67).
 - **SSD writes, about 21 GB a day** (measured 2026-11-17). The biggest writer was Smart Plug, at 7–70 GB a day, until its SQLite fix (see [its folder](docker/smart-plug/)).
-- **Updates and health alerts.** `unattended-upgrades` installs Debian security updates only and never reboots. [`scripts/reboot-needed.sh`](docker/scripts/reboot-needed.sh) tells the Kuma monitor "Home reboot needed" when a reboot is pending, and [`scripts/disk-health.sh`](docker/scripts/disk-health.sh) reports SMART health of both disks, NVMe wear and btrfs error counters to "Home disk health". Both are in `/usr/local/sbin`.
+- **Updates and health alerts.** `unattended-upgrades` installs Debian security updates only and never reboots. [`scripts/reboot-needed.sh`](docker/scripts/reboot-needed.sh) tells the Kuma monitor "Home reboot needed" when a reboot is pending, and [`scripts/disk-health.sh`](docker/scripts/disk-health.sh) reports the disks to "Home disk health" (see the 05:10 job). Both are in `/usr/local/sbin`.
+- **Reliability and hardening** (2026-11-19):
+  - **SSH:** `/etc/ssh/sshd_config.d/10-hardening.conf` turns off root login and X11 forwarding. Password login stays on.
+  - **The HDD can't stop a boot:** its fstab line has `nofail,x-systemd.device-timeout=30s`, and the Docker drop-in `/etc/systemd/system/docker.service.d/10-wait-for-hdd.conf` (`RequiresMountsFor=/mnt/hdd`) keeps Docker from starting apps on an empty `/mnt/hdd`. The disk health check alerts if the HDD isn't mounted.
+  - **No Energy-Efficient Ethernet:** the Realtek NIC (r8169) dropped its link 65 times on 2026-11-18 with EEE on. [`scripts/nic-eee-off.service`](docker/scripts/nic-eee-off.service) (a oneshot running `ethtool --set-eee enp4s0f1 eee off`, enabled) turns it off at every boot; the link stays at 1 Gbit/s.
+  - **Logs:** log2ram keeps `/var/log` in a 200 MB tmpfs (`SIZE=200M` in `/etc/log2ram.conf`) and copies it to disk nightly; the journal is capped at 100 MB (`/etc/systemd/journald.conf.d/size.conf`).
+  - **Disk checks:** a monthly btrfs scrub and smartd self-tests on the HDD (`-s (S/../../7/02|L/../15/./02)` in `/etc/smartd.conf`); see the schedule below.
 - **Global log rotation.** Logs are rotated for every container via `/etc/docker/daemon.json` (`local` driver, 2 × 2 MB).
 - **No secrets in this repo.** Compose files only reference `${VAR}`; the values live in each stack's `.env` (mode 600, git-ignored), and Immich Drop's in its own `immich-drop.env` (Immich's `.env` is loaded into every Immich container). Copy `.env.example` → `.env` and fill it in. A few config files keep `<REDACTED_…>` placeholders.
-- **Home Navidrome is a backup, home and Tailscale only.** The Oracle VM's Navidrome is the main one. Home Navidrome is not on the Oracle gateway (removed 2026-10-29), so it needs no proxy trust, header login or log shipping.
+- **Home Navidrome holds the music library** and is reachable at home and over Tailscale only. The Oracle VM's Navidrome has had no music since 2026-11-17 (see [oracle/README.md](oracle/README.md)). Home Navidrome is not on the Oracle gateway (removed 2026-10-29), so it needs no proxy trust, header login or log shipping.
 
 ## Apps
 
@@ -80,11 +86,14 @@ All times Europe/Berlin, checked against the jobs' real run times. Apps that sch
 
 | When | Job | Runs from |
 |---|---|---|
-| Every 30 min (:13, :43) | deSEC DynDNS update of the home IP, with an Uptime Kuma heartbeat. If the IPv4 or IPv6 lookup fails, it sends `preserve` for that address: deSEC deletes a record when the value is empty, which removed the IPv4 record on 2026-11-18 while the server's network link kept dropping | root crontab |
-| Every minute | Oracle gateway check: opens Pangolin's dashboard on the VM and pushes to the home Kuma monitor "Oracle gateway (Pangolin)" (replaced the phone DNS failover, `scripts/dns-failover.py`, kept on disk) | user crontab |
-| Every minute | Heartbeat to the Uptime Kuma on the Oracle VM (silence there = home down) | user crontab |
+| Every 30 min (:13, :43) | deSEC DynDNS update of the home IP, with an Uptime Kuma heartbeat. If the IPv4 or IPv6 lookup fails, it sends `preserve` for that address: deSEC deletes a record when the value is empty, which removed the IPv4 record on 2026-11-18 while the server's network link kept dropping. If both lookups fail it sends nothing, skips the Kuma push and logs "both IP lookups failed" | root crontab |
+| Every minute | Oracle gateway check: opens Pangolin's dashboard on the VM and the Oracle Kuma's start page, and pushes to the home Kuma monitor "Oracle gateway (Pangolin)" only when both answer, so a dead Oracle Kuma also alerts (replaced the phone DNS failover, `scripts/dns-failover.py`, kept on disk) | user crontab |
+| Every minute | Heartbeat to the Uptime Kuma on the Oracle VM, sent only while the home Kuma answers (silence there = home, its internet or its Kuma down) | user crontab |
+| 23:55 | log2ram copies `/var/log` from RAM to disk | systemd timer |
 | 00:00 Mon–Fri (23:00 Sun–Thu) | Sure: stock price import | Sure (UTC) |
-| 00:00 on the 1st | Backrest prune and check | Backrest |
+| 00:00 on the 1st | Backrest prune and check; the check also reads back 5% of the stored data, a different part each month | Backrest |
+| 01:40 on the 1st | btrfs scrub of `/`: reads every block and checks it against its checksum (about 40 s); the disk health check reports the result | root crontab |
+| Sun 02:00, 15th 02:00 | SMART self-test of the HDD: short every Sunday, long on the 15th (the NVMe has no self-test) | smartd |
 | 01:00 | Dockhand: check all containers for updates (no auto-install) and cleanups; Mondays also prune unused images | Dockhand |
 | 01:10 (00:10) | SparkyFitness full backup | SparkyFitness (UTC) |
 | 01:30 | Floppy: AniList and SIMKL import | Floppy |
@@ -98,7 +107,7 @@ All times Europe/Berlin, checked against the jobs' real run times. Apps that sch
 | 04:00 | rclone: Backrest repository (`/mnt/hdd/backrest-backup`) → Google Drive | root crontab |
 | 04:20 (03:20) | Nextcloud AIO backup to `/mnt/hdd/nextcloud-backup` | Nextcloud AIO (UTC) |
 | 05:00 | rclone: Nextcloud AIO backup → Google Drive | root crontab |
-| 05:10 | Disk health: SMART, NVMe wear and btrfs errors → Kuma monitor "Home disk health" ([`scripts/disk-health.sh`](docker/scripts/disk-health.sh)) | root crontab |
+| 05:10 | Disk health: SMART, the last self-test, NVMe wear, btrfs errors and the last scrub, free space (alert at 85%), and that the HDD is mounted → Kuma monitor "Home disk health" ([`scripts/disk-health.sh`](docker/scripts/disk-health.sh)) | root crontab |
 | Mon 05:15 | radio-relay: tests the relay (health, every station, Navidrome → relay); on the first Monday of the month it first rebuilds it with `--pull` (newest Alpine, ffmpeg, Python) and rolls back if the test fails. Pushes to the Kuma monitor "Radio relay check" (8-day interval) ([`navidrome/radio-relay-rebuild.sh`](docker/navidrome/radio-relay-rebuild.sh)) | user crontab |
 | 05:30 | Backup check: Immich, SparkyFitness and Floppy dumps, the Backrest snapshot and the Nextcloud AIO backup must be under 26 h old; each reports to its own Uptime Kuma push monitor (`scripts/backup-check.sh`) | user crontab |
 | 06:00–07:00 | Debian security updates (`unattended-upgrades`, no reboot, with a Snapper snapshot before and after) | apt timer |

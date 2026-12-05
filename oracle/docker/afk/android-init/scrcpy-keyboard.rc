@@ -1,0 +1,8 @@
+# Android container (afk-android): makes the Android window's real keyboard visible (see /vendor/etc/afk/scrcpy-keyboard.sh)
+service afk_scrcpy_keyboard /system/bin/sh /vendor/etc/afk/scrcpy-keyboard.sh
+    user root
+    group root input
+    disabled
+
+on property:sys.boot_completed=1
+    start afk_scrcpy_keyboard

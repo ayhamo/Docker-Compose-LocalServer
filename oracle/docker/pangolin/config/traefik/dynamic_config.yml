@@ -19,6 +19,11 @@ http:
           - application/xml
           - application/manifest+json
           - image/svg+xml
+    security-headers:     # on every request (entrypoint): HTTPS only for a year, no MIME sniffing, no full URLs in Referer
+      headers:
+        stsSeconds: 31536000
+        contentTypeNosniff: true
+        referrerPolicy: strict-origin-when-cross-origin
     show-403:
       replacePath:
         path: "/403.html"

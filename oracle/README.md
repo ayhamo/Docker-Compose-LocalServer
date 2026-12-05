@@ -45,7 +45,7 @@ Both block at the firewall, before a request reaches Traefik. Neither touches SS
 
 [Pangolin](https://github.com/fosrl/pangolin) (Community Edition) replaced Nginx Proxy Manager on 2026-10-27. It is Traefik plus a dashboard that decides who may open which app. [Pocket ID](https://pocket-id.org) is the login: one account per person, with a passkey.
 
-- **[`docker/pangolin`](docker/pangolin/)**: `pangolin` (dashboard, API, rules) and `traefik` (ports 80/443; 80 only redirects to HTTPS). Traefik joins `proxy-net` and reaches apps by container name. `config/config.yml` holds Pangolin's `server.secret` (it can't come from `.env`), so it is mode 600, like its database `config/db/db.sqlite` (users, sessions, the encrypted OIDC secret); Pangolin runs as root inside its container and still reads both.
+- **[`docker/pangolin`](docker/pangolin/)**: `pangolin` (dashboard, API, rules) and `traefik` (ports 80/443; 80 only redirects to HTTPS). Traefik joins `proxy-net` and reaches apps by container name. The compose also creates `afk-web`, a network only Traefik, the AFK desktop and Kuma join (see *AFK corner*). `config/config.yml` holds Pangolin's `server.secret` (it can't come from `.env`), so it is mode 600, like its database `config/db/db.sqlite` (users, sessions, the encrypted OIDC secret); Pangolin runs as root inside its container and still reads both.
 - **Secrets:** every stack here keeps passwords and keys in its own `.env` (600, git-ignored; `.env.example` shows the names) and the compose files only reference `${VAR}`. Moved on 2026-10-29 with the resolved `docker compose config` checked identical before and after, so no container changed.
 - **No tunnels.** Pangolin's own tunnel parts (Gerbil, Newt) are not installed. Home is reached over Tailscale, and Pangolin's VPN uses the same `100.64.0.0/10` range as Tailscale, which clashes on Linux. The `gerbil:` block in `config.yml` only satisfies Pangolin's config check.
 - **Certificate.** Traefik gets `*.yourdomain.dedyn.io` from Let's Encrypt by DNS-01 through deSEC (token in `.env`) and renews it about 30 days before expiry. The deSEC token `oracle-traefik-acme` may only write the TXT records `_acme-challenge` and `_acme-challenge.oracle-pangolin` (the dashboard has its own cert), may not create or delete domains, and only works from the VM's public IP; everything else is read-only (tested: other records `403`, other IPs `401`). `LEGO_DISABLE_CNAME_SUPPORT=true` stays set: it was needed while the wildcard was a CNAME, which would have sent the `_acme-challenge` record to the apex. Pangolin rewrites `traefik_config.yml` when it updates (it drops the comments and sets the Badger plugin version itself, `v1.8.0` since 4 Nov). The keys added here survive that.
@@ -85,7 +85,7 @@ Published (2026-10-29), all **Admin role only** except BentoPDF (also Member). T
 
 **Disabled since 2026-10-29:** SparkyFitness, Immich and Nextcloud, the apps whose paths above pass without Pocket ID, until their passwords are made strong. Away from home they open only over Tailscale. Their Pangolin resources are disabled (`enabled = 0`) and their lines in home NPM's `http_top.conf` are commented out (the VM gets `403`). The gateway answers `404` for them. Their home AdGuard self-rewrite and home-only rule are removed too, so every client gets the home address from the wildcard, as for any unpublished app (a PC asking AdGuard over an IPv6 link-local address doesn't match `fe80::/10` in those rules and would otherwise land on the gateway's `404`). Their bypass rules and the ban scenario stay in place, so re-enabling them means undoing those three steps.
 
-**Home Navidrome is not published** (removed 2026-10-29): the VM's Navidrome is the main one and home is a rarely used backup, reachable at home and over Tailscale only, as before. Its gateway route, NPM real-IP and header settings, log shipping to CrowdSec and AdGuard rules are gone; its Pangolin resource is kept, disabled.
+**Home Navidrome is not published** (removed 2026-10-29): it is reachable at home and over Tailscale only. Since 2026-11-17 it holds the only music library; the VM's Navidrome has none. Its gateway route, NPM real-IP and header settings, log shipping to CrowdSec and AdGuard rules are gone; its Pangolin resource is kept, disabled.
 
 - **Never published:** Dockhand (Docker socket), NPM admin, Backrest, Kuma, AdGuard, GPTWOL, Dynacat, lastGLANCE, Pinchflat, the Nextcloud AIO admin. The Oracle Kuma monitor "Home NPM blocks the VM" checks Dockhand for that reason.
 - **Real client IPs in Nextcloud:** `trusted_proxies` also lists the VM's Tailscale IP, so its brute-force protection counts each visitor, not the VM (Traefik overwrites any `X-Forwarded-For` a client sends). AIO may reset `config.php` on updates: check `occ config:system:get trusted_proxies` after one.
@@ -110,20 +110,32 @@ To publish another app: Pangolin resource (as above), a line in `http_top.conf` 
 [`docker/navidrome`](docker/navidrome/) is the home stack with two changes: `user: "1001:1001"` (the VM's `ubuntu`) and the library in `./music` on the VM. It runs everything home runs: Navidrome with its plugins, AudioMuse-AI (Flask, worker, Postgres; the image has ARM builds) and `radio-relay` (built here from [`../docker/navidrome/radio-relay`](../docker/navidrome/radio-relay/)).
 
 - **Copied from home on 2026-10-28:** Navidrome's database (users, playlists, play counts, radios, plugin settings) through SQLite's online backup, the plugins, the radio images, `.env` (Last.fm keys), and AudioMuse's database through `pg_dump` / `pg_restore` (Postgres data files are not portable between x86 and ARM). Not copied: music, `artwork/hashed` and `cache` (rebuilt on demand).
-- **Music removed from the VM on 2026-11-17**, so the VM fits a 50 GB disk. Home's `/mnt/hdd/music` holds the whole library. The VM had only two extra folders, which were not kept: a FLAC copy of the `Youtube Topic` songs and a few test files. `./music` is empty. A scan marks every song *missing* instead of deleting it, so playlists, play counts and AudioMuse's matches come back if the files are copied from home to the same paths.
+- **Music removed from the VM on 2026-11-17**, so the VM fits a 50 GB disk. Home's `/mnt/hdd/music` holds the whole library. The VM had only two extra folders, which were not kept: a FLAC copy of the `Youtube Topic` songs and a few test files. `./music` is empty. A scan marks every song *missing* instead of deleting it, so playlists and play counts come back if the files are copied from home to the same paths.
+- **AudioMuse emptied on 2026-11-19:** its database (177 MB of analysis for the removed songs) and temp folders were deleted; the containers keep running with a fresh, empty database. Run a new analysis in its UI if music comes back.
 - **Public access:** see *Admin links* above (`/rest` past Pocket ID with a rate limit).
 - **AudioMuse UI:** `oracle-audiomuse.yourdomain.dedyn.io`, a plain Traefik router (not a Pangolin resource) with `tailscale-only`: Tailscale or home only, everyone else gets the styled 403. AudioMuse has no login of its own. Home AdGuard has a self-rewrite for the name, like the other `oracle-*` links.
 
 ## Uptime Kuma (watching home)
 
-[`docker/uptime-kuma`](docker/uptime-kuma/) watches the home server from outside, so an alert still goes out when the home internet is down. It started as a copy of the home Kuma database, giving the same login and Discord alert, with the home monitors and history removed. It has four monitors:
+[`docker/uptime-kuma`](docker/uptime-kuma/) watches the home server from outside, so an alert still goes out when the home internet is down. It started as a copy of the home Kuma database, giving the same login and Discord alert, with the home monitors and history removed. It has 14 monitors. These four watch home:
 
 - **Home internet (DoT 853)**: TCP check of the home public DoT port every 60 s (home internet, router forward, home AdGuard).
-- **Home server heartbeat**: a push the home server sends every minute from its crontab, with the token in the cron line. Silence means the server is off or offline.
+- **Home server heartbeat**: a push the home server sends every minute from its crontab, with the token in the cron line, but only while the home Kuma answers. Silence means the server is off or offline, or the home Kuma is down.
 - **Oracle Backup → GDrive**: pushed by the 04:00 upload (see the schedule): up when it ran, down with the reason when it skipped or failed.
 - **Home NPM blocks the VM**: every 10 min Kuma opens an unpublished home app (`immich`, pinned to home's Tailscale IP with `extra_hosts`, since on the VM the name resolves to the VM itself) and only `403` counts as up. A `200` means home NPM no longer sees the VM's real IP (see [the home README](../README.md#how-it-fits-together)).
 
-The UI is on `<TAILSCALE-IP>:3001` or `oracle-uptimekuma`, over Tailscale only. In the other direction, the home server opens Pangolin's dashboard every minute and pushes to the home Kuma ("Oracle gateway (Pangolin)").
+The other ten watch the VM itself: HTTP checks of Navidrome, AudioMuse AI, Radio Relay, AFK Desktop, CrowdSec, Backrest and Hawser by container name, and the pushes "Radio relay check", "Oracle reboot needed" and "Host config copy" from the jobs in the schedule below. Kuma reaches the apps over `proxy-net`, and the AFK desktop over `afk-web`.
+
+The UI is on `<TAILSCALE-IP>:3001` or `oracle-uptimekuma`, over Tailscale only. In the other direction, the home server opens Pangolin's dashboard and this Kuma's start page every minute and pushes to the home Kuma ("Oracle gateway (Pangolin)") when both answer.
+
+## AFK corner
+
+[`docker/afk`](docker/afk/): an Android container for Roblox and a small web desktop to watch and control it.
+
+- **`afk-android`** ([redroid](https://github.com/remote-android/redroid-doc), Android 13, 64-bit only as A1 requires): 640×360 at 15 fps with software rendering, 5 GB memory limit, `cpu_shares` below the gateway and Navidrome. It needs `privileged: true` (binderfs and mounts), has no published port, and has `restart: "no"`: it is started and stopped by hand in Dockhand and stays off after a reboot or a Docker update.
+- **`afk-desktop`** ([webtop](https://docs.linuxserver.io/images/docker-webtop/), Debian XFCE): a browser plus scrcpy showing the Android screen, streamed at 480p and 30 fps. No login of its own, so `oracle-afk.yourdomain.dedyn.io` is a plain Traefik router with `tailscale-only`, like AudioMuse.
+- **`afk-clicker`** ([`clicker.sh`](docker/afk/clicker.sh)): while the Android window is closed, a tiny swipe every 5 s keeps Roblox from kicking the player for being idle, and every 5 minutes it keeps Android in landscape.
+- **Own network** (since 2026-11-19): the desktop runs a full browser, so it is not on `proxy-net` with the other apps. It joins `afk-web`, shared only with Traefik and Kuma; the Android container and the clicker have only the stack's own network.
 
 ## Dockhand (Hawser agent)
 
@@ -153,20 +165,20 @@ All times Europe/Berlin, read from the VM's timers and crontab. The slots match 
 
 | When | Job | Runs from |
 |---|---|---|
-| 00:00 | Log rotation (incl. Traefik's access log, 7 days kept) and package-database backup (Ubuntu defaults) | systemd |
+| 00:00 | Log rotation (incl. Traefik's access log, 7 days kept, and the root cron jobs' logs in `/var/log/cron-logs`, [`host/logrotate-cron-logs`](host/logrotate-cron-logs): weekly or at 5 MB, 4 kept) and package-database backup (Ubuntu defaults) | systemd |
 | 01:00 | Dockhand update check, as on the home server | Dockhand, through its agent |
 | Mon 01:00 | Docker cleanup: images and build cache unused for 7 days (same slot as Dockhand's prune at home) | user crontab |
 | 02:00 | apt: download package lists | systemd `apt-daily.timer` |
 | 03:00 | Database copies: consistent `.snapshot` copies of the 6 SQLite databases (Pocket ID, Pangolin, Kuma, Navidrome, CrowdSec, CrowdSec Web UI `state.db`) through SQLite's online backup, no container stop ([`host/oracle-db-snapshots.py`](host/oracle-db-snapshots.py)) | root crontab |
 | 03:05 | Host config copy into `/opt/docker/host-config`, same script as home ([`host-config-backup.sh`](../docker/scripts/host-config-backup.sh), in `/usr/local/sbin`); pushes to Oracle's Kuma monitor "Host config copy" | root crontab |
-| 03:15 | Backrest: backup of `/opt/docker` (Snapper snapshots, caches and Traefik's access logs excluded: Subsonic apps put the login token in the URL); keeps 7 daily, 4 weekly, 6 monthly; prune and check on the 1st at 00:00 ([`docker/backrest`](docker/backrest/)) | Backrest |
+| 03:15 | Backrest: backup of `/opt/docker` (Snapper snapshots, caches and Traefik's access logs excluded: Subsonic apps put the login token in the URL); keeps 7 daily, 4 weekly, 6 monthly; prune and check on the 1st at 00:00, and the check reads back 5% of the stored data, a different part each month ([`docker/backrest`](docker/backrest/)) | Backrest |
 | 04:00 | Upload of the Backrest repo to Google Drive (`System & Backups/Local Server Backup/oracle-backup (Backrest)`), only if tonight's database copies and backup exist ([`host/oracle-gdrive-upload.sh`](host/oracle-gdrive-upload.sh)); pushes up to Oracle's Kuma monitor "Oracle Backup → GDrive", or down with the reason (also logged) when it skips. rclone (`/root/.config/rclone/rclone.conf`) signs in with home's own Google client ID, not rclone's shared one, which rclone is retiring in 2026. Its `drive.file` scope only sees files that client made, so it can't touch anything else on the Drive | root crontab |
-| 04:15 | Unattended upgrades: Ubuntu security and regular updates; old kernels and unused packages removed | systemd `apt-daily-upgrade.timer` |
+| 04:15 | Unattended upgrades: Ubuntu security and regular updates, and the Docker engine from Docker's repository (a Docker update restarts every container; `afk-android` has `restart: "no"` and stays off until started by hand); old kernels and unused packages removed | systemd `apt-daily-upgrade.timer` |
 | 05:00, and 90 s after boot | Reboot check: if an update needs a reboot (`/var/run/reboot-required`), pushes down to Oracle's Kuma monitor "Oracle reboot needed" with the packages, so Discord gets the alert; otherwise up ([`host/reboot-needed.sh`](host/reboot-needed.sh), copied to `/opt/docker`). No automatic reboot | user crontab |
 | Mon 05:15 | radio-relay: weekly test, monthly rebuild with rollback, as on the home server ([`radio-relay-rebuild.sh`](../docker/navidrome/radio-relay-rebuild.sh), copied to `/opt/docker/navidrome`); pushes to Oracle's Kuma monitor "Radio relay check" | user crontab |
 | Mon 01:10 | GeoIP: refresh the DE and KW country lists and re-apply the 80/443 rule | systemd `geoip-allow-update.timer` |
 | Every 5 min | Home IP trust: home's internet IP (`yourdomain.dedyn.io`, no subdomain) counts like Tailscale, so admin pages open from home and Pangolin lets home through without its login. When the IP changes, the old `/32` is swapped for the new one in Traefik's rules, Pangolin's resource rules and CrowdSec's `homelab` allowlist ([`host/home-ip-trust.py`](host/home-ip-trust.py)) | root crontab |
-| Every 60 s | Uptime Kuma checks the home internet (public DoT port); the home server pushes a heartbeat every minute, and checks Oracle's gateway for home Kuma | Uptime Kuma, home crontab |
+| Every 60 s | Uptime Kuma checks the home internet (public DoT port) and the apps on the VM. The home server pushes a heartbeat every minute while its own Kuma answers, and pushes to its Kuma while Oracle's gateway and Oracle's Kuma answer, so each Kuma notices when the other one dies | Uptime Kuma, home crontab |
 | Hourly | Snapper snapshots of `/` and `/opt/docker`, and the cleanup of old ones | systemd `snapper-timeline.timer`, `snapper-cleanup.timer` |
 | Weekly (Mon, random time) | SSD trim | systemd `fstrim.timer` |
 | Daily | Traefik checks its certificates and renews them about 30 days before expiry | Traefik (Pangolin) |
@@ -214,6 +226,7 @@ swap-priority = 100
 // remove unused kernels/deps. Never reboot by itself: /opt/docker/reboot-needed.sh tells Uptime Kuma (Discord) when a reboot is due.
 Unattended-Upgrade::Allowed-Origins {
         "${distro_id}:${distro_codename}-updates";
+        "Docker:${distro_codename}";      // Docker engine from download.docker.com (restarts all containers)
 };
 Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
@@ -264,13 +277,27 @@ Crontab of `ubuntu`
 # Weekly Docker cleanup (docker-cleanup), Monday 01:00 like Dockhand prune at home: images and build cache unused for 7 days
 0 1 * * 1 docker image prune -af --filter until=168h >/dev/null && docker builder prune -af --filter until=168h >/dev/null
 # AdGuard cert reload, 02:30 like at home: restarts AdGuard if Traefik (Pangolin) renewed the certificate
-# PAUSED 2026-10-27: AdGuard on the VM is switched off
-#30 2 * * * /opt/docker/adguardhome/cert-reload.sh >> /opt/docker/adguardhome/cert-reload.log 2>&1
+# PAUSED 2026-10-27 (AdGuard off): 30 2 * * * /opt/docker/adguardhome/cert-reload.sh >> /opt/docker/adguardhome/cert-reload.log 2>&1
+# radio-relay: weekly test, rebuild with rollback on the first Monday of the month (navidrome/radio-relay-rebuild.sh)
+15 5 * * 1 /opt/docker/navidrome/radio-relay-rebuild.sh "http://<TAILSCALE-IP>:3001/api/push/<TOKEN>" >> /opt/docker/navidrome/radio-relay-rebuild.log 2>&1
+0 5 * * * /opt/docker/reboot-needed.sh "http://<TAILSCALE-IP>:3001/api/push/<TOKEN>" >/dev/null 2>&1
+@reboot sleep 90 && /opt/docker/reboot-needed.sh "http://<TAILSCALE-IP>:3001/api/push/<TOKEN>" >/dev/null 2>&1
+```
+
+Crontab of `root`
+```
+# Oracle apps' SQLite databases -> consistent .snapshot copies before Backrest (03:15)
+0 3 * * * /usr/local/sbin/oracle-db-snapshots.py >> /var/log/cron-logs/oracle-db-snapshots.log 2>&1
+# Host config (/etc, crontabs, /usr/local, public ssh keys, package lists) -> /opt/docker/host-config before the 03:15 backup
+5 3 * * * /usr/local/sbin/host-config-backup.sh "http://<TAILSCALE-IP>:3001/api/push/<TOKEN>" >> /var/log/cron-logs/host-config-backup.log 2>&1
+# Backrest repo -> Google Drive, only if tonight's DB copies (6) and Backrest snapshot exist
+0 4 * * * /usr/local/sbin/oracle-gdrive-upload.sh "http://<TAILSCALE-IP>:3001/api/push/<TOKEN>"
+*/5 * * * * /usr/local/sbin/home-ip-trust.py >> /var/log/cron-logs/home-ip-trust.log 2>&1
 ```
 
 `glance-agent` container ([compose](docker/glance-agent/docker-compose.yml)): [Glance agent](https://github.com/glanceapp/agent) that gives the home Dynacat "Oracle Server" widget the VM's CPU, RAM and disk usage. Tailscale only (`<TAILSCALE-IP>:27973`), every request needs the `TOKEN` from `.env`, read-only, no capabilities. The empty `disk/` folder is mounted so the agent can report the boot volume.
 
-`oracle-keepalive` container ([compose](docker/oracle-keepalive/docker-compose.yml), [script](docker/oracle-keepalive/keepalive.py)): temporary guard against Oracle's idle reclaim, which stops an Always Free VM when CPU, network and memory all stay under 20% for 7 days. It holds 2 GB of RAM (about 35% of the VM in use) and runs a light CPU burst for 12 minutes each hour at the lowest CPU priority, with no network and a read-only filesystem. It runs as a container so Dockhand shows it. Remove it once real services keep the VM busy: `docker compose down` in `/opt/docker/oracle-keepalive`, then delete the folder.
+`oracle-keepalive` container ([compose](docker/oracle-keepalive/docker-compose.yml), [script](docker/oracle-keepalive/keepalive.py)): temporary guard against Oracle's idle reclaim, which stops an Always Free VM when CPU, network and memory all stay under 20% for 7 days. It holds 2 GB of RAM (about 35% of the VM in use), locked with `mlockall` (`ulimits: memlock: -1`) because zram had swapped most of an untouched ballast out, which dropped memory use below the line; if locking fails it rewrites every page each hour. It also runs a light CPU burst for 12 minutes each hour at the lowest CPU priority, with no network and a read-only filesystem. It runs as a container so Dockhand shows it. Remove it once real services keep the VM busy: `docker compose down` in `/opt/docker/oracle-keepalive`, then delete the folder.
 
 `/etc/logrotate.d/pangolin-traefik`: see [`host/logrotate-pangolin-traefik`](host/logrotate-pangolin-traefik) (daily, 7 kept, `copytruncate` because Traefik keeps the file open).
 

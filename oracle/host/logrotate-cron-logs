@@ -1,0 +1,11 @@
+# Homelab: logs of the root cron jobs (backups, snapshots, home-ip-trust); same rules as home
+/var/log/cron-logs/*.log {
+    weekly
+    rotate 4
+    size 5M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}

@@ -1,0 +1,82 @@
+# AFK corner: an Android phone (redroid) for Roblox, and a small desktop with a browser.
+# Tailscale/home only: the desktop is reached via Traefik (tailscale-only), Android is not published at all.
+services:
+  android:
+    image: redroid/redroid:13.0.0_64only-latest   # A1 VMs run 64-bit only
+    container_name: afk-android
+    healthcheck:                                  # healthy once Android finished booting
+      test: ["CMD", "/system/bin/sh", "-c", "[ \"$$(getprop sys.boot_completed)\" = 1 ]"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 3m
+    privileged: true                              # redroid needs it (binderfs, mounts)
+    restart: "no"                                 # start/stop by hand in Dockhand; stays off after a reboot
+    command:
+      - androidboot.redroid_width=640
+      - androidboot.redroid_height=360
+      - androidboot.redroid_dpi=96                 # counts as a tablet (600 dp), so Roblox menus fill the landscape screen
+      - androidboot.redroid_fps=15
+      - androidboot.redroid_gpu_mode=guest       # no GPU: software rendering
+    volumes:
+      - ./android-data:/data
+      # real keyboard for the Android window (Roblox ignores Android's virtual one): an init service copies its node
+      - ./android-init/scrcpy-keyboard.rc:/vendor/etc/init/scrcpy-keyboard.rc:ro
+      - ./android-init/scrcpy-keyboard.sh:/vendor/etc/afk/scrcpy-keyboard.sh:ro
+    cpu_shares: 256                               # may use both cores, but the gateway and Navidrome come first
+    mem_limit: 5g
+
+  desktop:
+    image: lscr.io/linuxserver/webtop:debian-xfce
+    container_name: afk-desktop
+    healthcheck:                                  # the web desktop answers
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 2m
+    restart: unless-stopped
+    security_opt:
+      - seccomp:unconfined                        # Chromium sandbox (linuxserver docs)
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Europe/Berlin
+      TITLE: AFK
+      # Low-cost stream: 480p, 30 fps, about 1.5 Mbit/s (bitrate can be lowered to 0.5 or raised to 2.5 in the sidebar)
+      SELKIES_MANUAL_WIDTH: 854
+      SELKIES_MANUAL_HEIGHT: 480
+      SELKIES_FRAMERATE: "30-30"
+      SELKIES_VIDEO_BITRATE: "1500,500-2500"
+    volumes:
+      - ./desktop:/config
+      - ./custom-init:/custom-cont-init.d:ro
+    shm_size: 1gb
+    cpu_shares: 512
+    mem_limit: 1536m
+    networks: [default, afk-web]               # own network shared only with Traefik
+    # ports: ["3000:3000"]                        # reached via Traefik only
+
+  clicker:
+    image: alpine:latest
+    container_name: afk-clicker
+    healthcheck:                                  # its loop runs and reaches Android (healthy too while afk-android is stopped)
+      test: ["CMD-SHELL", "pgrep -f clicker.sh > /dev/null && { ! timeout 3 getent hosts afk-android > /dev/null || adb devices | grep -qE '^afk-android:5555[[:space:]]+device'; }"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 3m
+    restart: unless-stopped
+    command: ["/clicker.sh"]
+    environment:
+      INTERVAL: 5                                 # seconds between touches
+      X: 200                                      # empty spot on the 640x360 Android screen
+      Y: 230
+    volumes:
+      - ./clicker.sh:/clicker.sh:ro
+    cpus: 0.25
+    mem_limit: 64m
+
+networks:
+  afk-web:                                       # created by the pangolin stack
+    external: true

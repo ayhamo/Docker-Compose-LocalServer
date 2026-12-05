@@ -57,6 +57,7 @@ services:
           - oracle-pocketid.yourdomain.dedyn.io
       proxy-net:                    # reaches the apps by container name
         ipv4_address: 172.18.255.250   # fixed: Navidrome trusts only this address (ND_EXTAUTH_TRUSTEDSOURCES)
+      afk-web:                      # only Traefik and the AFK desktop (see afk/docker-compose.yml)
 
   error-pages:
     # Styled error pages (same as home NPM): Traefik shows them for blocked dashboard pages and unknown names
@@ -80,3 +81,5 @@ networks:
     name: pangolin
   proxy-net:
     external: true
+  afk-web:
+    name: afk-web

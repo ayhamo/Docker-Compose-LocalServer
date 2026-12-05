@@ -26,6 +26,7 @@ entryPoints:
   web:
     address: ":80"
     http:
+      aliasHeadersStrategy: delete    # drop headers like X_Auth_User that PHP/WSGI apps read as X-Auth-User (spoofing)
       redirections:
         entryPoint:
           to: websecure
@@ -36,7 +37,8 @@ entryPoints:
       respondingTimeouts:
         readTimeout: "30m"
     http:
-      middlewares: [strip-proxy-auth@file, compress@file]   # strip login headers (Navidrome trusts proxy-net); compress text replies
+      aliasHeadersStrategy: delete
+      middlewares: [strip-proxy-auth@file, compress@file, security-headers@file]   # strip login headers (Navidrome trusts proxy-net); compress text replies; HSTS, nosniff, referrer policy
       encodedCharacters:
         allowEncodedSlash: true
         allowEncodedQuestionMark: true

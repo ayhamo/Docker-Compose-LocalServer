@@ -1,0 +1,14 @@
+[Unit]
+# Homelab: Energy-Efficient Ethernet off on the Realtek r8169 port. With EEE on, the link dropped 65 times
+# on 2026-11-18 (16:03-16:56), a known r8169 problem. Undo: disable this unit and reboot.
+Description=Disable EEE on enp4s0f1
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/ethtool --set-eee enp4s0f1 eee off
+
+[Install]
+WantedBy=multi-user.target

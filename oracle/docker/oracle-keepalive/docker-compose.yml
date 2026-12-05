@@ -1,6 +1,6 @@
 # Oracle Always Free idle-reclaim guard (temporary): delete this stack once real services keep the VM busy.
 # Oracle reclaims an idle A1 VM only when CPU (95th pct), network AND memory all stay < 20% for 7 days.
-# Holds ~2 GB of RAM and runs a light CPU burst 12 min per hour (see keepalive.py).
+# Holds ~2 GB of RAM, locked so it never swaps, and runs a light CPU burst 12 min per hour (see keepalive.py).
 services:
   oracle-keepalive:
     image: python:3.13-alpine
@@ -10,6 +10,8 @@ services:
     volumes:
       - ./keepalive.py:/keepalive.py:ro
     mem_limit: 2300m
+    ulimits:
+      memlock: -1                 # lets the script lock its 2 GB in RAM (zram would swap it out otherwise)
     healthcheck:                  # healthy while ~2 GB is really held in RAM
       test: ["CMD", "python3", "-c", "import sys; rss=int([l for l in open('/proc/1/status') if l.startswith('VmRSS')][0].split()[1]); sys.exit(rss < 1900*1024)"]
       interval: 5m
