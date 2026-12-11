@@ -2,7 +2,7 @@
 # No published port: reached only through Traefik on proxy-net.
 services:
   pocket-id:
-    image: ghcr.io/pocket-id/pocket-id:v2
+    image: ghcr.io/pocket-id/pocket-id:v3   # pinned major: latest moved to v3 on 2026-12-10
     container_name: pocket-id
     restart: unless-stopped
     env_file: .env                  # ENCRYPTION_KEY, MAXMIND_LICENSE_KEY (600). Key: https://www.maxmind.com/en/accounts/current/license-key
@@ -10,8 +10,10 @@ services:
       APP_URL: "https://oracle-pocketid.yourdomain.dedyn.io"
       TRUST_PROXY: "true"
       TZ: Europe/Berlin
+    # v3 runs as 65532:65532 (distroless, no shell): ./data must belong to that user.
     volumes:
-      - ./data:/app/data
+      - ./data:/app/data            # pocket-id.db, francis.db (settings, sessions), uploads/
+      - pocket-id-cache:/app/cache  # GeoLite database and rendered pictures; no backup needed
     healthcheck:
       test: ["CMD", "/app/pocket-id", "healthcheck"]
       interval: 1m30s
@@ -22,6 +24,9 @@ services:
       - no-new-privileges:true
     networks:
       - proxy-net
+
+volumes:
+  pocket-id-cache:
 
 networks:
   proxy-net:

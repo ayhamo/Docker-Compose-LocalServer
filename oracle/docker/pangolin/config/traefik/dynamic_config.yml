@@ -152,9 +152,9 @@ http:
       tls:
         certResolver: letsencrypt
 
-    # Pocket ID admin (pages + admin-only API, from the v2.19.1 routes): Tailscale only. Login, passkeys, "My account" and OIDC stay public.
+    # Pocket ID admin (pages + admin API; v3 serves every admin endpoint under /api/admin): Tailscale or home only. Login, passkeys, "My account" and OIDC stay public.
     pocket-id-admin-public:
-      rule: 'Host(`oracle-pocketid.yourdomain.dedyn.io`) && !ClientIP(`100.64.0.0/10`) && !ClientIP(`<HOME-IP>/32`) && (PathPrefix(`/settings/admin`) || PathPrefix(`/api/application-configuration/`) || (Path(`/api/application-configuration`) && !Method(`GET`)) || (PathPrefix(`/api/application-images/`) && !Method(`GET`)) || PathPrefix(`/api/custom-claims`) || PathPrefix(`/api/user-groups`) || PathPrefix(`/api/signup-tokens`) || PathPrefix(`/api/apis`) || PathPrefix(`/api/api-access`) || PathPrefix(`/api/scim/`) || PathPrefix(`/api/oidc/logo-presets`) || PathPrefix(`/api/audit-logs/all`) || PathPrefix(`/api/audit-logs/filters/`) || (PathRegexp(`^/api/oidc/clients(/|$)`) && !(Method(`GET`) && PathRegexp(`^/api/oidc/clients/[^/]+/logo$`))) || (PathRegexp(`^/api/oidc/users/[^/]+/`) && !PathPrefix(`/api/oidc/users/me/`)) || Path(`/api/users`) || (PathRegexp(`^/api/users/[^/]+`) && !PathPrefix(`/api/users/me`) && !(Method(`GET`) && PathRegexp(`^/api/users/[^/]+/profile-picture\.png$`))))'
+      rule: 'Host(`oracle-pocketid.yourdomain.dedyn.io`) && !ClientIP(`100.64.0.0/10`) && !ClientIP(`<HOME-IP>/32`) && (PathPrefix(`/settings/admin`) || PathPrefix(`/settings/audit-log/global`) || PathRegexp(`^/api/admin(/|$)`))'
       priority: 10000
       service: error-pages
       entryPoints: [websecure]

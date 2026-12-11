@@ -7,6 +7,7 @@ services:
     # ports:
     #   - "4533:4533"
     environment:
+      - TZ=Europe/Berlin                          # plugin schedules (NaviBeat Mixes refresh hour, time-of-day mixes) follow local time
       - ND_LOGLEVEL=info
       - ND_IMAGECACHESIZE=1GB                     # covers: default 100MB was full (3000 px Atmos covers)
       - ND_DEVARTWORKMAXREQUESTS=3                # default 2 on this 2-core VM
@@ -27,6 +28,7 @@ services:
       - ND_LOGFILE=/data/logs/navidrome.log
     volumes:
       - ./navidrome-data:/data
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro   # the image has no time zone data; TZ needs it
       - ./music:/music                # VM: local library, filled from home (home: /mnt/hdd/music)
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:4533/ping"]

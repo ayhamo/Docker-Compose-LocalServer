@@ -13,7 +13,7 @@ fail() {
 }
 
 n=$(find /opt/docker -name '*.snapshot' -mmin -120 | wc -l)
-[ "$n" -ge 6 ] || fail "only $n of 6 DB copies from 03:00 (see oracle-db-snapshots.log)"
+[ "$n" -ge 7 ] || fail "only $n of 7 DB copies from 03:00 (see oracle-db-snapshots.log)"
 [ -n "$(find /opt/docker/backrest/data/oracle-backup/snapshots -type f -mmin -120)" ] || fail "no Backrest snapshot from 03:15"
 rclone sync /opt/docker/backrest/data/oracle-backup "oracle-gdrive:" --log-file "$LOG" --log-level INFO \
     || fail "rclone sync failed (exit $?)"
