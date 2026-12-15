@@ -11,3 +11,7 @@
 # deSEC token and state of scripts/dns-failover.py
 .desec-token
 .dns-failover.state
+
+# Home Assistant: only configuration.yaml belongs in git (.storage holds users, tokens and device keys)
+docker/homeassistant/config/*
+!docker/homeassistant/config/configuration.yaml

@@ -23,7 +23,9 @@ services:
       - ./cache:/cache
       # - ./tmp:/tmp # [optional] path for temporary files
       # - ./rclone:/root/.config/rclone # [optional] mount for rclone config when using rclone remotes
-      - /opt/docker:/opt/docker:ro # Changed from /userdata to /opt/docker # Mount local path to backup here (read-only for security)
+      # /opt/docker as backed up: the read-only btrfs snapshot taken at 03:13 (scripts/backup-snapshot.sh), so
+      # databases match their -wal files. Same paths as the live folder; the plan's start hook checks its age.
+      - /srv/backup-snap:/opt:ro
       # - /MY-REPOS:/repos # [optional] mount repos if using local storage, not necessary for remotes e.g. B2, S3, etc.
 
     healthcheck:

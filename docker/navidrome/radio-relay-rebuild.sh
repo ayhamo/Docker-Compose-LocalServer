@@ -3,7 +3,7 @@
 # so nothing else updates it (Dockhand skips it via dockhand.update=false).
 # - First Monday of the month: rebuild with --pull (newest Alpine packages: ffmpeg, Python), test, roll back on failure.
 # - Other Mondays: only test the running relay.
-# Test = health page, 8 s of every station listed in relay.py, and Navidrome reaching the relay by name.
+# Test = health page, 8 s of every station listed in relay.py, and Traefik (radio.<domain>) reaching the relay by name.
 # The first argument is the Uptime Kuma push URL (kept in the cron line, not here): up with versions, or down with the reason.
 # Kuma push monitors can't wait a month (their interval must stay under ~24.8 days), hence the weekly run.
 # Manual: RELAY_REBUILD=1 forces a rebuild; RELAY_TEST_FAIL=1 makes the test fail (to try the rollback).
@@ -30,7 +30,7 @@ test_relay() {
     [ "${bytes:-0}" -ge 64000 ] || bad="$bad $s(${bytes:-0} B)"   # 128 kbit/s for 8 s is ~128 KB
   done
   [ -z "$bad" ] || { echo "stations not streaming:$bad"; return 1; }
-  [ "$(docker exec navidrome wget -qO- -T 5 http://radio-relay:8080/health 2>/dev/null)" = ok ] || { echo "Navidrome can't reach radio-relay"; return 1; }
+  [ "$(docker exec traefik wget -qO- -T 5 http://radio-relay:8080/health 2>/dev/null)" = ok ] || { echo "Traefik can't reach radio-relay"; return 1; }
   return 0
 }
 

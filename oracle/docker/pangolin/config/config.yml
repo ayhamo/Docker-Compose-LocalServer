@@ -24,3 +24,6 @@ flags:
     require_email_verification: false
     disable_signup_without_invite: true
     disable_user_create_org: true
+    enable_integration_api: true   # REST API on :3003, Docker network only (no Traefik route)
+traefik:
+    config_token: "<CONFIG_TOKEN: openssl rand -hex 32>"   # Traefik sends it (Authorization header, traefik_config.yml): /api/v1/traefik-config is not open to every container

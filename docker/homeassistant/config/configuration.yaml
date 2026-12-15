@@ -1,0 +1,19 @@
+# Loads the standard integrations (frontend, history, energy, backup, ...)
+default_config:
+
+# Reverse proxy (NPM on proxy-net): Settings > System > Network > HTTP server,
+# "Trust X-Forwarded-For" on, trusted proxies 172.25.0.0/16, 127.0.0.1, ::1 and the Oracle VM's Tailscale IP (stored in .storage/http).
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# Google Home / Gemini (manual cloud-to-cloud integration, project in console.home.google.com).
+# Google reaches /api/google_assistant and /auth/token through the Oracle gateway; everything else stays behind Pocket ID.
+# Only entities listed under entity_config are shared. Never add switch.fridge_plug or switch.pc_plug.
+google_assistant:
+  project_id: <YOUR-GOOGLE-PROJECT-ID>
+  expose_by_default: false
+  service_account: !include google_service_account.json   # key of home-assistant@<project>.iam (HomeGraph API), mode 600, not in git
+  report_state: true    # pushes state changes to Google, and lets HA ask Google to re-sync devices
+  entity_config: {}

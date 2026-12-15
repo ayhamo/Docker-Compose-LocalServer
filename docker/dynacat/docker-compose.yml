@@ -5,6 +5,10 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    cap_add:   # for PUID: chown its folders, then drop to uid 1000
+      - CHOWN
+      - SETUID
+      - SETGID
     container_name: dynacat
     image: panonim/dynacat
     restart: unless-stopped
@@ -12,6 +16,8 @@ services:
       #- "8080:8080"
     environment:
       - TZ=Europe/Berlin
+      - PUID=1000   # owner of config/: the editor saves dynacat.yml as this user
+      - PGID=1000
     volumes:
       - /opt/docker/dynacat/config:/app/config
       - /opt/docker/dynacat/assets:/app/assets

@@ -1,0 +1,38 @@
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    stop_grace_period: 60s            # lets the recorder close its database cleanly
+    # Host network: mDNS discovery (ESPHome, Broadlink, Matter) and IPv6 multicast need it.
+    # Port 8123 on the host; NPM reaches it at 192.168.0.214:8123 (trusted proxy: proxy-net 172.25.0.0/16).
+    network_mode: host
+    # No privileged mode: HA owns no USB radio (Zigbee runs in Zigbee2MQTT).
+    # Bluetooth (built-in QCA9377, bluetooth.service on the host): BlueZ over D-Bus, plus the two capabilities
+    # HA's Bluetooth integration needs to reset the adapter.
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - ./config:/config              # configuration, .storage (users, integrations), recorder DB, backups/
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro        # BlueZ (Bluetooth)
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8123/manifest.json"]
+      interval: 600s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+# Planned, added when the two SONOFF Dongle Plus MG24 sticks arrive (see README):
+# - mosquitto (eclipse-mosquitto:2): MQTT broker for Zigbee2MQTT, own network + 127.0.0.1:1883 for HA, password file
+# - zigbee2mqtt (ghcr.io/koenkk/zigbee2mqtt): stick A by /dev/serial/by-id, adapter ember, baudrate 115200, rtscts false;
+#   frontend on proxy-net behind NPM (host port 8080 is taken)
+# - otbr (openthread/border-router) + matter-server (ghcr.io/matter-js/matterjs-server:stable): stick B as OpenThread RCP
+#   at 460800 baud, both host network; only when a Thread device (Nuki) is bought. Needs host sysctls first:
+#   accept_ra_rt_info_max_plen=64 on the LAN interface, UDP conntrack timeouts >= 3700 s

@@ -2,7 +2,7 @@
 # No Gerbil/Newt tunnels: home is reached over Tailscale, and Pangolin's VPN would clash with Tailscale's 100.64.0.0/10.
 services:
   pangolin:
-    image: docker.io/fosrl/pangolin:latest
+    image: docker.io/fosrl/pangolin:1.28.3   # pinned: bump on purpose (with its Badger plugin version), see the Pangolin update guide
     container_name: pangolin
     restart: unless-stopped
     volumes:

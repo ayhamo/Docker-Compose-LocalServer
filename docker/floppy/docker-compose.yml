@@ -1,13 +1,15 @@
 services:
   floppy:
-    image: ghcr.io/dannyvfilms/floppy:latest
+    # Pinned to the build that runs (Floppy publishes dev builds as :latest, and 7 files below replace its own code):
+    # update on purpose, then re-check the overrides against the new code
+    image: ghcr.io/dannyvfilms/floppy:latest@sha256:0e25172ce685760df5fd819d34f496a91f0eeaabfed50a60e800ef3fc7f262c7
     container_name: floppy
     restart: unless-stopped
     depends_on:
       redis:
         condition: service_healthy
     environment:
-      - SECRET=<REDACTED_FLOPPY_SECRET>
+      - SECRET=${SECRET:?set in .env}   # .env, mode 600
       - REDIS_URL=redis://redis:6379
       - REGISTRATION=False
       - DEMO_ACCOUNT_ENABLED=False
@@ -23,6 +25,13 @@ services:
       - ./remote_removals.py:/floppy/integrations/imports/remote_removals.py:ro
       # mirror_dry_run management command (runs an import and rolls it back)
       - ./management:/floppy/integrations/management:ro
+      # Keep the pre-#1697 Last Watched order (see custom README)
+      - ./library_query_init.py:/floppy/app/library_query/__init__.py:ro
+      # The Last.fm integration imports from ListenBrainz instead; one file, two paths (see custom README)
+      - ./listenbrainz.py:/floppy/integrations/lastfm_api.py:ro
+      - ./listenbrainz.py:/floppy/integrations/lastfm_sync.py:ro
+      # Worker URL list plus person_detail, so the Statistics refresh works (see custom README)
+      - ./statistics_urls.py:/floppy/app/statistics_urls.py:ro
     networks:
       - proxy-net
       - default

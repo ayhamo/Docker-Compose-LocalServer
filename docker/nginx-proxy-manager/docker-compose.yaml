@@ -46,7 +46,7 @@ services:
     restart: unless-stopped
     environment:
       ROTATION_MODE: random-on-each-request
-      SHOW_DETAILS: "true"
+      SHOW_DETAILS: "false"   # the page would show the internal host and the client IP to gateway visitors
     networks:
       - proxy-net
 

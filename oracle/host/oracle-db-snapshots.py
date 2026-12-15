@@ -12,7 +12,6 @@ DBS = [
     "/opt/docker/pocket-id/data/francis.db",     # Pocket ID v3: settings, sessions, login codes
     "/opt/docker/pangolin/config/db/db.sqlite",
     "/opt/docker/uptime-kuma/data/kuma.db",
-    "/opt/docker/navidrome/navidrome-data/navidrome.db",
     "/opt/docker/crowdsec/data/crowdsec.db",
     "/opt/docker/crowdsec/web-ui-data/state.db",
 ]

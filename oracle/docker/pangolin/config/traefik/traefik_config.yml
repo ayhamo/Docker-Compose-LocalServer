@@ -2,6 +2,8 @@ providers:
   http:
     endpoint: "http://pangolin:3001/api/v1/traefik-config"
     pollInterval: "5s"
+    headers:   # Pangolin answers only with its traefik.config_token (config.yml)
+      Authorization: "Bearer <CONFIG_TOKEN>"
   file:
     filename: "/etc/traefik/dynamic_config.yml"
 experimental:

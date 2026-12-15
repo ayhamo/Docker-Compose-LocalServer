@@ -39,21 +39,13 @@ http:
     tailscale-only:
       ipAllowList:
         sourceRange: ["100.64.0.0/10", "<HOME-IP>/32"]   # Tailscale + home
-    navidrome-rest-ratelimit:
-      rateLimit:          # per client IP; Subsonic apps stay well below this, password guessing does not
-        average: 10
-        period: 1s
-        burst: 50
-    navidrome-cover-ratelimit:
-      rateLimit:          # cover art only: a page of albums or a client sync asks for many covers at once
-        average: 50
-        period: 1s
-        burst: 300
     radio-relay-limit:    # each listener starts an ffmpeg process: at most 3 streams per IP at once
       inFlightReq:
         amount: 3
 
   routers:
+    # google-only-ha: host/geoip-allow.sh (apply) writes this router here between BEGIN/END markers, from Google's
+    # 300-odd service ranges: Google's networks get a 403 everywhere except Home Assistant's two Google paths.
     # Pangolin dashboard and its login page: Tailscale only (internet: 403)
     next-router:
       rule: "Host(`oracle-pangolin.yourdomain.dedyn.io`) && !PathPrefix(`/api/v1`)"
@@ -107,39 +99,13 @@ http:
       tls:
         certResolver: letsencrypt
 
-    # Navidrome Subsonic API (/rest): already open past Pocket ID by a Pangolin rule; this router only adds the rate limit
-    navidrome-rest:
-      rule: "Host(`oracle-navidrome.yourdomain.dedyn.io`) && PathPrefix(`/rest`)"
-      priority: 1000
-      service: navidrome
-      entryPoints: [websecure]
-      middlewares: [navidrome-rest-ratelimit]
-      tls:
-        certResolver: letsencrypt
-    # Navidrome cover art: same as navidrome-rest, but a looser limit so album grids don't stay blurred
-    navidrome-cover:
-      rule: "Host(`oracle-navidrome.yourdomain.dedyn.io`) && PathPrefix(`/rest/getCoverArt`)"
-      priority: 1100
-      service: navidrome
-      entryPoints: [websecure]
-      middlewares: [navidrome-cover-ratelimit]
-      tls:
-        certResolver: letsencrypt
-    # Navidrome radios that only exist as HLS (Kuwait FM): this VM's own radio-relay re-streams them as MP3.
-    # Same name as at home, so the radio URL in Navidrome works on both servers (home devices use the home relay).
+    # Navidrome radios that only exist as HLS (Kuwait FM): this VM's radio-relay re-streams them as MP3 for home Navidrome's
+    # apps away from home (same name as the home relay, which home devices use).
     radio-relay:
       rule: "Host(`radio.yourdomain.dedyn.io`)"
       service: radio-relay
       entryPoints: [websecure]
       middlewares: [radio-relay-limit]
-      tls:
-        certResolver: letsencrypt
-    # AudioMuse-AI web UI (no login of its own): trusted only (Tailscale or home), everyone else a styled 403
-    audiomuse:
-      rule: "Host(`oracle-audiomuse.yourdomain.dedyn.io`)"
-      service: audiomuse
-      entryPoints: [websecure]
-      middlewares: [error-pages, tailscale-only]
       tls:
         certResolver: letsencrypt
     # Tailscale-only apps (Tailscale or home): from anywhere else a styled 403 instead of Pangolin's plain "Unauthorized"
@@ -180,15 +146,9 @@ http:
     pocket-id:
       loadBalancer:
         servers: [{url: "http://pocket-id:1411"}]
-    navidrome:
-      loadBalancer:
-        servers: [{url: "http://navidrome:4533"}]
     radio-relay:
       loadBalancer:
         servers: [{url: "http://radio-relay:8080"}]
-    audiomuse:
-      loadBalancer:
-        servers: [{url: "http://audiomuse-flask:8000"}]
     error-pages:
       loadBalancer:
         servers: [{url: "http://error-pages:8080"}]
