@@ -81,7 +81,7 @@ Setting up a fresh machine? Follow **[Tutorial for new server.md](Tutorial%20for
 | [Last Glance](https://github.com/krelltunez/lastglance) | `lastglance` | "When did I last…" tracker | `lastglance:80` |
 | [BentoPDF](https://github.com/alam00000/bentopdf) | `bentopdf` | Client-side PDF toolkit | `bentopdf:8080` |
 | [SnapOtter](https://hub.docker.com/r/snapotter/snapotter) | `snapotter` | AI image editing (iGPU). Not running: container and image removed 2026-12-13, compose kept | `snapotter:1349` |
-| [GPTWOL](https://github.com/Misterbabou/gptwol) | `gptwol` | Wake-on-LAN web UI, with its own login (user `admin`, password in `.env`) | host `5000` |
+| [GPTWOL](https://github.com/Misterbabou/gptwol) | `gptwol` | Wake-on-LAN web UI | host `5000` |
 | [Home Assistant](https://www.home-assistant.io) | `homeassistant` | Smart home hub, host network. See [its section](#home-assistant) | host `8123` |
 | Smart Plug | `smart-plug` | Local web UI for Tuya (LSC) smart plugs: switching, schedules, energy stats. Stopped since 2026-12-13 (Home Assistant took over the plugs); compose and `data/` kept. Image built from [ayhamo/LSC-Smart-Plug](https://github.com/ayhamo/LSC-Smart-Plug) | `smart-plug:8080` |
 | EVE.js | `evejs` | Private game server, deployed with `manage.sh` from a release zip | host `26000`–`26003`, `5222`, `40110`–`40111` |
