@@ -4,6 +4,10 @@ default_config:
 # Reverse proxy (NPM on proxy-net): Settings > System > Network > HTTP server,
 # "Trust X-Forwarded-For" on, trusted proxies 172.25.0.0/16, 127.0.0.1, ::1 and the Oracle VM's Tailscale IP (stored in .storage/http).
 
+# Card themes (themes/*.yaml), reloaded with the frontend.reload_themes action.
+frontend:
+  themes: !include_dir_merge_named themes
+
 automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml

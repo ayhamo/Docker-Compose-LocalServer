@@ -1,0 +1,4 @@
+# Used only by the Wake PC button on the Dashboard: green while the PC answers ping, red when it does not.
+pc-status:
+  state-binary_sensor-power-on-color: "#43a047"
+  state-binary_sensor-power-off-color: "#e53935"

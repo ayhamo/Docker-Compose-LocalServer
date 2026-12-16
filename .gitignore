@@ -12,6 +12,7 @@
 .desec-token
 .dns-failover.state
 
-# Home Assistant: only configuration.yaml belongs in git (.storage holds users, tokens and device keys)
+# Home Assistant: only configuration.yaml and themes/ belong in git (.storage holds users, tokens and device keys)
 docker/homeassistant/config/*
 !docker/homeassistant/config/configuration.yaml
+!docker/homeassistant/config/themes/
