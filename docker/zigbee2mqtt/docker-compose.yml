@@ -1,0 +1,49 @@
+services:
+  # MQTT broker between Zigbee2MQTT and Home Assistant. Lives in this stack because Zigbee2MQTT can't run without it.
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    restart: unless-stopped
+    # Home Assistant runs on the host network and connects to 127.0.0.1:1883; Zigbee2MQTT uses the mqtt network.
+    ports:
+      - 127.0.0.1:1883:1883
+    volumes:
+      - ./mosquitto/config:/mosquitto/config     # mosquitto.conf (in git) and passwd (hashes, git-ignored)
+      - ./mosquitto/data:/mosquitto/data         # retained messages
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - mqtt
+
+  zigbee2mqtt:
+    image: ghcr.io/koenkk/zigbee2mqtt:latest
+    container_name: zigbee2mqtt
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    # Zigbee stick (SONOFF Dongle Plus MG24, EmberZNet 9.1.1) by its stable path; ttyUSB numbers can swap after a reboot.
+    devices:
+      - /dev/serial/by-id/usb-SONOFF_SONOFF_Dongle_Plus_MG24_<SERIAL>-if00-port0:/dev/ttyZigbee
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - ./data:/app/data               # configuration.yaml, network key, paired devices (not in git)
+      - /run/udev:/run/udev:ro
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080"]
+      interval: 600s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # Web UI on 8080 inside, reached through NPM on proxy-net (zigbee.yourdomain.dedyn.io, LAN and Tailscale only).
+    networks:
+      - mqtt
+      - proxy-net
+
+networks:
+  mqtt:
+    name: mqtt
+  proxy-net:
+    external: true

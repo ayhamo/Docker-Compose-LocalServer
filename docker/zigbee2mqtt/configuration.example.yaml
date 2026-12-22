@@ -1,0 +1,27 @@
+# Starting configuration, copied to data/configuration.yaml on first start (with data/secret.yaml holding the MQTT password). Zigbee2MQTT fills in the GENERATE values
+# and keeps paired devices in that file, so data/ stays out of git.
+version: 4
+homeassistant:
+  enabled: true
+mqtt:
+  base_topic: zigbee2mqtt
+  server: mqtt://mosquitto:1883
+  user: zigbee2mqtt
+  password: '!secret.yaml password'    # data/secret.yaml (mode 600); the hash is in mosquitto's passwd
+serial:
+  port: /dev/ttyZigbee
+  adapter: ember
+  baudrate: 115200
+  rtscts: false
+advanced:
+  channel: 25                          # furthest from Wi-Fi channels 1, 6 and 11; changing it means re-pairing everything
+  network_key: GENERATE
+  pan_id: GENERATE
+  ext_pan_id: GENERATE
+  log_namespaced_levels:
+    z2m:mqtt: warning                  # skip a log line for every MQTT message
+  log_output:
+    - console
+frontend:
+  enabled: true
+  port: 8080

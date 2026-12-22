@@ -1,0 +1,13 @@
+# SparkyFitness loads its workout plan with one request per day (14 or more at once).
+# http-crawl-non_statics counts those as a crawler and banned the phone's mobile IP for 4 hours.
+# Only answered plan requests are skipped; refused ones and all other paths still count.
+name: homelab/sparkyfitness-plan
+description: "Don't count SparkyFitness's own workout plan requests as crawling"
+filter: "evt.Meta.service == 'http' && evt.Meta.log_type in ['http_access-log', 'http_error-log']"
+whitelist:
+  reason: "SparkyFitness workout plan"
+  expression:
+    - >-
+      evt.Meta.http_verb == 'GET' && evt.Meta.http_status == '200' &&
+      evt.Meta.traefik_router_name contains '-SparkyFitness-' &&
+      evt.Meta.http_path matches '^/api/workout-plan-templates/active/[0-9]{4}-[0-9]{2}-[0-9]{2}$'

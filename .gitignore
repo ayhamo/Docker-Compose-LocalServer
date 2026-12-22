@@ -16,3 +16,6 @@
 docker/homeassistant/config/*
 !docker/homeassistant/config/configuration.yaml
 !docker/homeassistant/config/themes/
+
+# Mosquitto password hashes
+docker/zigbee2mqtt/mosquitto/config/passwd

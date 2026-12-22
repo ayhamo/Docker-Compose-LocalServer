@@ -1,0 +1,45 @@
+services:
+  otbr:
+    image: openthread/border-router:latest
+    container_name: otbr
+    restart: unless-stopped
+    # Host network: the border router owns wpan0 and advertises Thread routes on the LAN (enp4s0f1).
+    network_mode: host
+    # Thread stick (SONOFF Dongle Plus MG24, OpenThread RCP 2.4.4) by its stable path. 115200 baud, flow control off:
+    # Sonoff has no faster OpenThread build for this stick.
+    devices:
+      - /dev/serial/by-id/usb-SONOFF_SONOFF_Dongle_Plus_MG24_<SERIAL>-if00-port0:/dev/ttyThread
+      - /dev/net/tun:/dev/net/tun
+    # Creates wpan0, its routes and firewall rules in the host's network stack. The start script's iptables rules
+    # (FORWARD accept for enp4s0f1, NAT64 masquerade, the OT_FORWARD_INGRESS chain) stay after a kill; a normal stop removes them.
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - OT_RCP_DEVICE=spinel+hdlc+uart:///dev/ttyThread?uart-baudrate=115200
+      - OT_INFRA_IF=enp4s0f1
+      - OT_THREAD_IF=wpan0
+      - OT_LOG_LEVEL=5                 # notice; 7 (debug) would fill the 2 x 2 MB log in minutes
+      - OT_REST_LISTEN_ADDR=127.0.0.1  # REST API for Home Assistant's OTBR integration, this host only
+      - OT_REST_LISTEN_PORT=8081
+      - OT_WEB_LISTEN_ADDR=127.0.0.1   # web page, this host only (8080 is Nextcloud AIO's)
+      - OT_WEB_LISTEN_PORT=8082
+    volumes:
+      - ./data:/data                   # Thread network dataset (network key), not in git
+    stop_grace_period: 30s
+
+  matter-server:
+    image: ghcr.io/matter-js/matterjs-server:stable
+    container_name: matter-server
+    restart: unless-stopped
+    # Host network: Matter uses IPv6 multicast (mDNS) to find devices. Websocket on 5580 for Home Assistant only:
+    # it has no login and controls every Matter device (the door lock too), so it listens on 127.0.0.1.
+    network_mode: host
+    environment:
+      - LISTEN_ADDRESS=127.0.0.1
+      - PRIMARY_INTERFACE=enp4s0f1
+      - TZ=Europe/Berlin
+    volumes:
+      - ./matter-data:/data            # Matter fabric credentials and commissioned devices, not in git
+    security_opt:
+      - no-new-privileges:true

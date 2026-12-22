@@ -1,0 +1,16 @@
+# Helper themes for the Dashboard (used per section / per card on top of "walnut").
+# Islands: 14px inner padding, 12px gaps inside, 16px between islands; spacing idea from u/donttouchtheblueone's design system.
+walnut-island:
+  ha-space-2: "14px"
+  ha-section-grid-column-gap: "12px"
+  ha-section-grid-row-gap: "12px"
+  ha-view-sections-column-gap: "16px"
+  ha-view-sections-row-gap: "16px"
+# Alert chips on the greeting area: white pills with the same two-layer shadow and hairline border.
+walnut-chip:
+  ha-card-background: "#ffffff"
+  ha-card-border-width: "1px"
+  ha-card-border-color: "rgba(27, 38, 56, 0.07)"
+  ha-card-border-radius: "999px"
+  ha-card-box-shadow: "0 1px 2px rgba(27, 38, 56, 0.05), 0 8px 24px -12px rgba(27, 38, 56, 0.18)"
+  ha-space-2: "8px"

@@ -29,10 +29,6 @@ services:
       retries: 3
       start_period: 120s
 
-# Planned, added when the two SONOFF Dongle Plus MG24 sticks arrive (see README):
-# - mosquitto (eclipse-mosquitto:2): MQTT broker for Zigbee2MQTT, own network + 127.0.0.1:1883 for HA, password file
-# - zigbee2mqtt (ghcr.io/koenkk/zigbee2mqtt): stick A by /dev/serial/by-id, adapter ember, baudrate 115200, rtscts false;
-#   frontend on proxy-net behind NPM (host port 8080 is taken)
-# - otbr (openthread/border-router) + matter-server (ghcr.io/matter-js/matterjs-server:stable): stick B as OpenThread RCP
-#   at 460800 baud, both host network; only when a Thread device (Nuki) is bought. Needs host sysctls first:
-#   accept_ra_rt_info_max_plen=64 on the LAN interface, UDP conntrack timeouts >= 3700 s
+# The radios run in their own stacks (see README): docker/zigbee2mqtt (Zigbee stick, with Mosquitto) and
+# docker/otbr (OpenThread border router on the Thread stick, plus the Matter server). HA reaches MQTT on 127.0.0.1:1883,
+# the border router's REST API on 127.0.0.1:8081 and the Matter server on ws://127.0.0.1:5580/ws.
