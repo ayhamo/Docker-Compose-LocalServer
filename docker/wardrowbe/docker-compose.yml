@@ -69,6 +69,8 @@ services:
     image: ghcr.io/anyesh/wardrowbe:backend-latest
     container_name: wardrobe-backend
     restart: unless-stopped
+    # The image doesn't update its database by itself: after an image update the pages answer 500 until this ran
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     environment:
       <<: *backend-env
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
