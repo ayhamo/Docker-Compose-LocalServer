@@ -1,5 +1,8 @@
 name: evejs
 
+x-client-records: &client-records
+  ./_local/client-records:/opt/evejs-client-records:ro
+
 services:
   init:
     image: evejs-local
@@ -7,8 +10,11 @@ services:
       context: .
       dockerfile: Dockerfile
     command: ["init"]
+    environment:
+      EVEJS_CLIENT_RECORDS_ROOT: /opt/evejs-client-records
     volumes:
       - ./data:/var/lib/evejs
+      - *client-records
     restart: "no"
 
   market-tools:
@@ -22,8 +28,46 @@ services:
       - /app/docker/entrypoint.sh
       - market-tools
     command: ["help"]
+    environment:
+      EVEJS_CLIENT_RECORDS_ROOT: /opt/evejs-client-records
     volumes:
       - ./data:/var/lib/evejs
+      - *client-records
+    restart: "no"
+
+  content-tools:
+    image: evejs-local
+    pull_policy: never
+    profiles: ["tools"]
+    entrypoint:
+      - /usr/bin/tini
+      - -g
+      - --
+      - /app/docker/entrypoint.sh
+      - content-tools
+    command: ["help"]
+    volumes:
+      - ./data:/var/lib/evejs
+    restart: "no"
+
+  # Offline maintenance against the game database in the evejs-data volume,
+  # including save upgrades and static-data refreshes.
+  maintenance:
+    image: evejs-local
+    pull_policy: never
+    profiles: ["tools"]
+    entrypoint:
+      - /usr/bin/tini
+      - -g
+      - --
+      - /app/docker/entrypoint.sh
+      - maintenance
+    command: ["help"]
+    environment:
+      EVEJS_CLIENT_RECORDS_ROOT: /opt/evejs-client-records
+    volumes:
+      - ./data:/var/lib/evejs
+      - *client-records
     restart: "no"
 
   market:
@@ -52,7 +96,7 @@ services:
 
   server:
     tmpfs:
-      - /app/server/logs:rw,noexec,nosuid,size=100m
+      - /var/lib/evejs/logs:rw,noexec,nosuid,size=100m
     image: evejs-local
     pull_policy: never
     command: ["server"]
@@ -92,7 +136,9 @@ services:
     volumes:
       - ./data:/var/lib/evejs
       # Application logs and Node diagnostic reports must survive image rebuilds
-      # and container replacement so disconnect incidents remain inspectable.
+      # and container replacement so disconnect incidents remain inspectable. The
+      # server writes them under the data root (EVEJS_DATA_ROOT/logs); this keeps
+      # them in their own volume, as before.
       # Keep configuration outside the image so ConfigEditor changes only need
       # a container restart, not a rebuild. The server owns first-run seeding.
       - ./config:/app/config
@@ -104,8 +150,16 @@ services:
       # Alliance logos imported via the ConfigEditor land here on the host and
       # are served live by the image server (see tools/ConfigEditor alliance-logo-*).
       - ./server/src/_secondary/image/generated/Alliance:/app/server/src/_secondary/image/generated/Alliance
-      - ./server/certs:/app/server/certs
-      - ./server/src/_secondary/express/certs:/app/server/src/_secondary/express/certs
+      # The server keeps its TLS certificates in the data root's certs folder.
+      # Mounting the host's _local/certs there gives the host and the container
+      # one CA: the certificate installer (Install-EvEJSCerts.ps1) makes it on
+      # the host and has the client trust it, and the server uses it here.
+      - ./_local/certs:/var/lib/evejs/certs
+      # Where the certificates were before 2026-09-21, read only. At startup the
+      # server copies any file _local/certs does not have yet from these, so an
+      # install that already had a CA keeps it.
+      - ./server/certs:/app/server/certs:ro
+      - ./server/src/_secondary/express/certs:/app/server/src/_secondary/express/certs:ro
     ports:
       - "0.0.0.0:26003:26003"
       - "0.0.0.0:5222:5222"

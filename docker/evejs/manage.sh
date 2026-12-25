@@ -27,6 +27,7 @@ if [[ "$MODE" == "u" || "$MODE" == "U" ]]; then
     echo "[2/10] Backing up existing configuration files..."
     mkdir -p /tmp/evejs_backup
     cp -r config /tmp/evejs_backup/ 2>/dev/null
+    rm -f /tmp/evejs_backup/config/version.json   # the new release brings its own
     cp .env /tmp/evejs_backup/ 2>/dev/null
 else
     echo "[->] Fresh Install Mode Selected"
@@ -72,8 +73,8 @@ echo "[7/10] Patching compose.yaml for local storage, tmpfs logs, and custom por
 sed -i 's/evejs-data:\/var\/lib\/evejs/\.\/data:\/var\/lib\/evejs/g' compose.yaml
 
 # 2. Remove evejs-logs volume mount line and append tmpfs block under server service
-sed -i '/- evejs-logs:\/app\/server\/logs/d' compose.yaml
-sed -i '/server:/a \    tmpfs:\n      - /app/server/logs:rw,noexec,nosuid,size=100m' compose.yaml
+sed -i '/- evejs-logs:/d' compose.yaml
+sed -i '/server:/a \    tmpfs:\n      - /var/lib/evejs/logs:rw,noexec,nosuid,size=100m' compose.yaml
 
 # 3. Strip out named volume definitions at the bottom of the file
 sed -i '/^volumes:/,$d' compose.yaml

@@ -39,7 +39,7 @@ Setting up a fresh machine? Follow **[Tutorial for new server.md](Tutorial%20for
   - **TCP BBR** (`/etc/sysctl.d/90-bbr.conf`, `tcp_bbr` in `/etc/modules-load.d/bbr.conf`). In a test with a 100 ms round trip and 1% packet loss it kept 46 Mbit/s where CUBIC fell to 1.6.
   - **`tcp_slow_start_after_idle = 0` and `tcp_notsent_lowat = 16384`** (`/etc/sysctl.d/90-tcp-tuning.conf`): connections keep their speed after a pause, and HTTP/2 can send urgent parts first. A container gets its own copy of these settings, so NPM, which sends every page to remote clients, sets them again under `sysctls:` in its compose file. BBR does carry into containers.
   - **AdGuard `upstream_mode: parallel`:** asks Cloudflare and Quad9 at once and uses the first answer (uncached lookups 21 ms on average instead of 25, worst case 35 ms instead of 67).
-- **SSD writes, about 21 GB a day** (measured 2026-11-17). The biggest writer was Smart Plug, at 7–70 GB a day, until its SQLite fix (see [its folder](docker/smart-plug/)).
+- **SSD writes, about 21 GB a day** (measured 2026-11-17). The biggest writer was Smart Plug, at 7–70 GB a day, until its SQLite fix. It no longer runs here ([its repo](https://github.com/ayhamo/LSC-Smart-Plug)).
 - **Updates and health alerts.** `unattended-upgrades` installs Debian security updates only and never reboots. [`scripts/reboot-needed.sh`](docker/scripts/reboot-needed.sh) tells the Kuma monitor "Home reboot needed" when a reboot is pending, and [`scripts/disk-health.sh`](docker/scripts/disk-health.sh) reports the disks to "Home disk health" (see the 05:10 job). Both are in `/usr/local/sbin`.
 - **Reliability and hardening** (2026-11-19):
   - **SSH:** `/etc/ssh/sshd_config.d/10-hardening.conf` turns off root login and X11 forwarding. Password login stays on.
@@ -75,17 +75,13 @@ Setting up a fresh machine? Follow **[Tutorial for new server.md](Tutorial%20for
 | [Navidrome](https://www.navidrome.org) | `navidrome` | Music streaming, plus [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI) and `radio-relay` (re-streams HLS-only radio stations as MP3 for Navidrome's radio list, built locally) | `navidrome:4533`, `audiomuse-flask:8000`, `radio-relay:8080` |
 | [Sure](https://github.com/we-promise/sure) | `sure` | Personal finance, behind the [Pipelock](https://github.com/luckyPipewrench/pipelock) egress proxy; `overrides/` holds a small Yahoo Finance fix mounted as an initializer | `sure-web:3000` |
 | [SparkyFitness](https://github.com/CodeWithCJ/SparkyFitness) | `sparky-fitness` | Fitness and nutrition tracker | `sparkyfitness-frontend:80` |
-| [Floppy](https://github.com/dannyvfilms/floppy) | `floppy` | Media tracker; custom AniList/SIMKL importers and four other code overrides are mounted in, so the image is pinned by digest (Floppy's `:latest` is a dev build) | `floppy:8000` |
+| [Floppy](https://github.com/dannyvfilms/floppy) | `floppy` | Media tracker; custom AniList/SIMKL importers and three other code overrides are mounted in, so the image is pinned by digest (Floppy's `:latest` is a dev build) | `floppy:8000` |
 | [Wardrowbe](https://github.com/Anyesh/wardrowbe) | `wardrowbe` | Wardrobe photos with AI tagging (OpenRouter) and daily outfit suggestions; NPM signs you in directly (forward-auth headers from `nginx-proxy-manager/data/nginx/custom/wardrowbe-auth.conf`) | `wardrobe-frontend:3000` |
 | [Dynacat](https://github.com/panonim/dynacat) | `dynacat` | Dashboard / start page | `dynacat:8080` |
-| [Last Glance](https://github.com/krelltunez/lastglance) | `lastglance` | "When did I last…" tracker | `lastglance:80` |
 | [BentoPDF](https://github.com/alam00000/bentopdf) | `bentopdf` | Client-side PDF toolkit | `bentopdf:8080` |
-| [SnapOtter](https://hub.docker.com/r/snapotter/snapotter) | `snapotter` | AI image editing (iGPU). Not running: container and image removed 2026-12-13, compose kept | `snapotter:1349` |
-| [GPTWOL](https://github.com/Misterbabou/gptwol) | `gptwol` | Wake-on-LAN web UI. Not running: container removed 2026-12-16 (Home Assistant's Wake PC button does the job); compose and `appdata/` kept | host `5000` |
 | [Home Assistant](https://www.home-assistant.io) | `homeassistant` | Smart home hub, host network. See [its section](#home-assistant) | host `8123` |
 | [Zigbee2MQTT](https://www.zigbee2mqtt.io) | `zigbee2mqtt` | Zigbee network on the Zigbee stick; devices reach Home Assistant through MQTT discovery. The stack also runs [Mosquitto](https://mosquitto.org), the MQTT broker between them (Zigbee2MQTT can't run without it): password login, users `homeassistant` and `zigbee2mqtt` (hashes in `mosquitto/config/passwd`, git-ignored) | `zigbee2mqtt:8080`, `127.0.0.1:1883`, `mosquitto:1883` |
 | [OpenThread Border Router](https://openthread.io/guides/border-router) | `otbr` | Thread network on the Thread stick, plus the [Matter server](https://github.com/matter-js/matterjs-server) for Matter devices; both host network | `127.0.0.1:8081` (REST), `127.0.0.1:8082` (web), `127.0.0.1:5580` (Matter) |
-| Smart Plug | `smart-plug` | Local web UI for Tuya (LSC) smart plugs: switching, schedules, energy stats. Stopped since 2026-12-13 (Home Assistant took over the plugs); compose and `data/` kept. Image built from [ayhamo/LSC-Smart-Plug](https://github.com/ayhamo/LSC-Smart-Plug) | `smart-plug:8080` |
 | EVE.js | `evejs` | Private game server, deployed with `manage.sh` from a release zip | host `26000`–`26003`, `5222`, `40110`–`40111` |
 | W101 server | `w101server` | Private game server ([Imlight](https://github.com/Revive101/Imlight)), built with `setup.sh` | host `12000`, `12333`, `12500` |
 
@@ -119,7 +115,7 @@ All times Europe/Berlin, checked against the jobs' real run times. Apps that sch
 
 | When | Job | Runs from |
 |---|---|---|
-| Every 30 min (:13, :43) | deSEC DynDNS update of the home IP, with an Uptime Kuma heartbeat. If the IPv4 or IPv6 lookup fails, it sends `preserve` for that address: deSEC deletes a record when the value is empty, which removed the IPv4 record on 2026-11-18 while the server's network link kept dropping. If both lookups fail it sends nothing, skips the Kuma push and logs "both IP lookups failed" | root crontab |
+| Every 30 min (:13, :43) and 1 min after a reboot | deSEC DynDNS update of the home IP, with an Uptime Kuma heartbeat. If the IPv4 or IPv6 lookup fails, it sends `preserve` for that address: deSEC deletes a record when the value is empty, which removed the IPv4 record on 2026-11-18 while the server's network link kept dropping. If both lookups fail it sends nothing, skips the Kuma push and logs "both IP lookups failed" | root crontab |
 | Every minute | Oracle gateway check: opens Pangolin's dashboard on the VM and the Oracle Kuma's start page, and pushes to the home Kuma monitor "Oracle gateway (Pangolin)" only when both answer, so a dead Oracle Kuma also alerts (replaced the phone DNS failover, `scripts/dns-failover.py`, kept on disk) | user crontab |
 | Every minute | Heartbeat to the Uptime Kuma on the Oracle VM, sent only while the home Kuma answers (silence there = home, its internet or its Kuma down) | user crontab |
 | 23:55 | log2ram copies `/var/log` from RAM to disk | systemd timer |
@@ -154,7 +150,7 @@ All times Europe/Berlin, checked against the jobs' real run times. Apps that sch
 Choices made along the way that are still in force, so they aren't argued again. Dates are when they were made.
 
 - **Immich machine learning stays at home** (2026-10-29). Tested on the Oracle VM with the same models: identical results, about 10 times slower (no GPU there).
-- **SnapOtter dropped** (2026-11-10). Its AI can't run apart from the app and has no Intel GPU support. The compose file is kept.
+- **SnapOtter dropped** (2026-11-10). Its AI can't run apart from the app and has no Intel GPU support. Its files are deleted (2026-12-25).
 - **What the gateway publishes** is listed in [oracle/README.md](oracle/README.md). Kept off on purpose: Navidrome (its `/rest` API sends the account password with every request), and Immich Drop (guests without an account can't pass Pocket ID). Home Assistant was published on 2026-12-13, behind Pocket ID, only so Google Home and Gemini can control it.
 - **No Pocket ID login inside Immich** (2026-10-29). Immich keeps its own password plus the gateway's login bans. A plan to move Immich, Nextcloud and SparkyFitness to Pocket ID logins with password login off is researched but not set up. Pocket ID in front of the whole app (the phone apps show a client certificate on their own `-app` names instead, 2026-12-22) and Nextcloud's `token_auth_enforced` (2026-12-13) cover the same risk.
 - **Nextcloud through the gateway:** files, sync, the web UI, thumbnails and avatars work; office editing in the phone app stops at Pocket ID. Accepted.
@@ -182,6 +178,6 @@ Choices made along the way that are still in force, so they aren't argued again.
 
 - **Domain.** Use your own instead of `yourdomain.dedyn.io`.
 - **Server IP.** Defaults to `192.168.0.214`. It appears in `/etc/docker/daemon.json`, in `w101server/setup.sh` and in the NPM hosts for the host-network apps.
-- **Storage paths.** Bulk storage is mounted at `/mnt/hdd/...` (Immich ML cache, Nextcloud data, music, SnapOtter models). Point these at your own disks.
-- **Intel iGPU.** Immich, Nextcloud and SnapOtter mount `/dev/dri`. Remove those lines if your server has no iGPU.
+- **Storage paths.** Bulk storage is mounted at `/mnt/hdd/...` (Immich ML cache, Nextcloud data, music). Point these at your own disks.
+- **Intel iGPU.** Immich and Nextcloud mount `/dev/dri`. Remove those lines if your server has no iGPU.
 - **AdGuard cert ID.** The AdGuard `cert-sync` reads NPM cert folder `npm-5`. On a new NPM install the number will differ (see the tutorial).

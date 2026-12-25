@@ -19,6 +19,10 @@ import logging
 
 from django.core.cache import cache
 
+# The Celery worker loads this module at startup (through the SIMKL and
+# MangaUpdates importers). Loading the custom ListenBrainz file here registers
+# its daily "Import from lastfm" task, which the worker would otherwise not know.
+import integrations.lastfm_api  # noqa: F401
 from lists.models import CustomList, CustomListItem
 
 logger = logging.getLogger(__name__)

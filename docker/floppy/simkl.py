@@ -771,8 +771,12 @@ class SimklImporter:
                 season_instance = existing_season
                 season_changed = False
                 if season_metadata:
-                    max_prog = season_metadata.get("max_progress")
-                    if episodes and max_prog and episodes[-1].get("number") == max_prog:
+                    last_number = helpers.season_last_episode_number(season_metadata)
+                    if (
+                        episodes
+                        and last_number
+                        and episodes[-1].get("number") == last_number
+                    ):
                         desired_season_status = Status.COMPLETED.value
                     else:
                         desired_season_status = tv_instance.status
@@ -822,8 +826,8 @@ class SimklImporter:
                         },
                     )
 
-                max_prog = season_metadata.get("max_progress")
-                if episodes and max_prog and episodes[-1].get("number") == max_prog:
+                last_number = helpers.season_last_episode_number(season_metadata)
+                if episodes and last_number and episodes[-1].get("number") == last_number:
                     season_status = Status.COMPLETED.value
                 else:
                     season_status = tv_instance.status
@@ -957,6 +961,9 @@ class SimklImporter:
                 )
                 last_watched = self._get_date(movie.get("last_watched_at"))
                 added_at = self._get_date(movie.get("added_to_watchlist_at"))
+                # Floppy's Last Watched falls back to progressed_at when there
+                # is no end_date, so it must be a SIMKL date, not import time.
+                activity_at = last_watched or added_at or timezone.now()
                 incoming_progress = 1 if movie_status == Status.COMPLETED.value else 0
 
                 # SMART-DIFF CHECK
@@ -1003,7 +1010,7 @@ class SimklImporter:
                         )
                     if (existing.progress or 0) != incoming_progress:
                         existing.progress = incoming_progress
-                        existing.progressed_at = last_watched or timezone.now()
+                        existing.progressed_at = activity_at
                     existing.status = movie_status
                     existing.notes = memo_text
                     if last_watched is not None:
@@ -1044,6 +1051,7 @@ class SimklImporter:
                     status=movie_status,
                     score=user_rating,
                     progress=incoming_progress,
+                    progressed_at=activity_at,
                     start_date=last_watched,
                     end_date=last_watched,
                     notes=memo_text,
@@ -1110,6 +1118,13 @@ class SimklImporter:
             anime=anime,
         )
         added_at = self._get_date(anime.get("added_to_watchlist_at"))
+        # Last Watched falls back to progressed_at when there is no end_date.
+        activity_at = (
+            incoming_end_date
+            or self._get_date(anime.get("last_watched_at"))
+            or added_at
+            or timezone.now()
+        )
 
         # SMART-DIFF CHECK
         existing = self.existing_media[MediaTypes.ANIME.value][Sources.MAL.value].get(
@@ -1162,7 +1177,7 @@ class SimklImporter:
                 )
             if (existing.progress or 0) != incoming_progress:
                 existing.progress = incoming_progress
-                existing.progressed_at = incoming_end_date or timezone.now()
+                existing.progressed_at = activity_at
             existing.status = anime_status
             existing.notes = incoming_notes
             if incoming_start_date is not None:
@@ -1202,6 +1217,7 @@ class SimklImporter:
             status=anime_status,
             score=incoming_score,
             progress=incoming_progress,
+            progressed_at=activity_at,
             start_date=incoming_start_date,
             end_date=incoming_end_date,
             notes=incoming_notes,

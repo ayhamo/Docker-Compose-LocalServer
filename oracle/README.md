@@ -78,7 +78,7 @@ Published, all **Admin role only** except BentoPDF (also Member). Pangolin rules
 
 | App | Skip Pocket ID (`ACCEPT`) | Still need Pocket ID first (`PASS`, checked before the `ACCEPT`) |
 |---|---|---|
-| BentoPDF, Floppy, Sure, Wardrowbe, lastGLANCE, Dynacat | none | everything (Wardrowbe, lastGLANCE and Dynacat have no login of their own, since 2026-12-13; Pocket ID is their only lock, and Dynacat's editor can rewrite its config) |
+| BentoPDF, Floppy, Sure, Wardrowbe, Dynacat | none | everything (Wardrowbe and Dynacat have no login of their own, since 2026-12-13; Pocket ID is their only lock, and Dynacat's editor can rewrite its config) |
 | SparkyFitness (since 2026-12-13) | `/api/auth/settings`, `/api/auth/get-session` (the login page) | everything else; the phone app uses `sparky-app` |
 | Immich (since 2026-12-13) | `/.well-known/immich` | everything else; the phone app uses `immich-app` |
 | Nextcloud (since 2026-12-13) | `/remote.php/*`, `/ocs/*`, `/status.php`, `/index.php/login/v2`, `/index.php/login/v2/poll`, `/login/v2`, `/login/v2/poll`, `/.well-known/*`, `/index.php/core/preview*`, `/index.php/avatar/*`, `/index.php/apps/*/api/*` (and the same without `index.php`) | the web UI and `/login` |
@@ -97,14 +97,14 @@ Published, all **Admin role only** except BentoPDF (also Member). Pangolin rules
 Why this is safe with simple app passwords:
 - **SparkyFitness:** a password login needs Pocket ID first (web) or the certificate (phone app).
 - **Immich:** the same. The phone app stays signed in, so it needs the password only for a first login or after signing out.
-- **Nextcloud:** `token_auth_enforced = true` makes apps use app passwords; the account password works only in the web login, behind Pocket ID. The Android app and lastGLANCE already used app passwords. A new device logs in through the browser (login flow v2), which shows the Pocket ID login first.
+- **Nextcloud:** `token_auth_enforced = true` makes apps use app passwords; the account password works only in the web login, behind Pocket ID. The Android app already used an app password. A new device logs in through the browser (login flow v2), which shows the Pocket ID login first.
 - **Navidrome stays off:** every Subsonic request (`/rest`) carries the account password (or a hash of it), so it needs a strong Navidrome password before it can be published.
 
 Tested 2026-12-13 from an address that is neither Tailscale nor home: each web page and each password login answered Pangolin's `401`; `/api/server/ping`, `/status.php`, `/ocs/…/capabilities`, the login-flow start and `/api/health` reached the app; a WebDAV request with a wrong password got Nextcloud's own `401`.
 
 **Home Navidrome is not published** (removed 2026-10-29): it is reachable at home and over Tailscale only. It holds the only music library; the VM's Navidrome was removed on 2026-12-13.
 
-- **Never published:** Dockhand (Docker socket), NPM admin, Backrest, Kuma, AdGuard, GPTWOL, the Nextcloud AIO admin. The Oracle Kuma monitor "Home NPM blocks the VM" checks Dockhand for that reason.
+- **Never published:** Dockhand (Docker socket), NPM admin, Backrest, Kuma, AdGuard, the Nextcloud AIO admin. The Oracle Kuma monitor "Home NPM blocks the VM" checks Dockhand for that reason.
 - **Real client IPs in Nextcloud:** `trusted_proxies` also lists the VM's Tailscale IP, so its brute-force protection counts each visitor, not the VM (Traefik overwrites any `X-Forwarded-For` a client sends). AIO may reset `config.php` on updates: check `occ config:system:get trusted_proxies` after one.
 - **Home AdGuard:** each has the self-rewrite and the home-only rule below, so at home and on Tailscale these names go straight to home NPM, and the phone on mobile data (which still asks home AdGuard over DoT) gets the gateway.
 

@@ -30,7 +30,6 @@ Only these ports are published on the host. Everything else stays internal on `p
 | 3000 | AdGuard **setup wizard only** | Free again once setup is done |
 | **8880** | AdGuard web UI (HTTP) | **Not** 80 (NPM), **not** 8080 (Nextcloud AIO) |
 | **8443** | AdGuard web UI (HTTPS) | Required: the AdGuard healthcheck probes `https://127.0.0.1:8443` |
-| 5000 | GPTWOL (host network) | |
 | 8080 | Nextcloud AIO mastercontainer admin | Fixed by AIO |
 | 11000 | Nextcloud AIO Apache | NPM forwards to this |
 | 26000–26003, 5222, 40110–40111 | EVE.js | |
@@ -266,7 +265,6 @@ Containers on `proxy-net` are reached by **container name**. Host-network apps a
 |---|---|---|
 | npm | `nginx-proxy-manager` | 81 |
 | adguard | `<SERVER-IP>` | 8880 |
-| gptwol | `<SERVER-IP>` | 5000 |
 | nextcloud | `<SERVER-IP>` | 11000 (+ custom config below) |
 | dockhand | `dockhand` | 3000 |
 | uptime | `uptime-kuma` | 3001 |
@@ -279,10 +277,7 @@ Containers on `proxy-net` are reached by **container name**. Host-network apps a
 | fitness | `sparkyfitness-frontend` | 80 |
 | floppy | `floppy` | 8000 |
 | dash | `dynacat` | 8080 |
-| lastglance | `lastglance` | 80 |
 | pdf | `bentopdf` | 8080 |
-| snapotter | `snapotter` | 1349 |
-| smart-plug | `smart-plug` | 8080 |
 | radio | `radio-relay` | 8080 |
 
 Radio streams are then `https://radio.yourdomain.dedyn.io/<station>.mp3` (station names are in `navidrome/radio-relay/relay.py`); add them in Navidrome under **Radios**.
@@ -299,16 +294,13 @@ Every app is started with `cd /opt/docker/<app> && docker compose up -d`. Order 
 
 | App | Before `up -d` |
 |---|---|
-| **dockhand, uptime-kuma, backrest, bentopdf, lastglance, dynacat** | Nothing; just start them. Dynacat mounts `/mnt/hdd` read-only, so adjust that path if needed. |
+| **dockhand, uptime-kuma, backrest, bentopdf, dynacat** | Nothing; just start them. Dynacat mounts `/mnt/hdd` read-only, so adjust that path if needed. |
 | **floppy** | Set `SECRET=` to a long random string (`openssl rand -hex 32`). In `anilist.py`, fill in `MANGAUPDATES_USERNAME`/`MANGAUPDATES_PASSWORD`, or leave them empty if you don't import from MangaUpdates. |
 | **immich** | `cp .env.example .env` and set `DB_PASSWORD` (letters and digits only) and `UPLOAD_LOCATION`. Fix the Nextcloud photos mount path and `/mnt/hdd/docker/immich-ai-models`. Start it, create the admin user, then create an **API key** in Immich and put it into `IMMICH_API_KEY` (immich-drop). Set `ADMIN_PASSWORD`, then `docker compose up -d immich-drop`. |
 | **navidrome** | Replace `<REDACTED_AUDIOMUSE_DB_PASSWORD>` in all **three** places with the same value. Run `mkdir -p navidrome-data && sudo chown 1000:1000 navidrome-data` (the container runs as UID 1000). Point `/mnt/hdd/music` at your library. `cp .env.example .env` and fill in a [Last.fm API account](https://www.last.fm/api/account/create) (`LASTFM_APIKEY`, `LASTFM_SECRET`). `radio-relay` is built locally on the first `up -d`. |
 | **sparky-fitness** | `cp .env.example .env` and fill every `<CHANGE_ME…>` (`openssl rand -hex 32` for the two keys). Set `SPARKY_FITNESS_FRONTEND_URL` to your real `https://fitness.yourdomain.dedyn.io`. |
 | **sure** | `cp .env.example .env`, `chmod 600 .env`, and fill in `POSTGRES_PASSWORD` and `SECRET_KEY_BASE=$(openssl rand -hex 64)`. Never reuse a value from Sure's example files: Sure warns at boot when it sees one. For the three `ACTIVE_RECORD_ENCRYPTION_*` keys, run `docker compose run --rm --no-deps web bin/rails db:encryption:init` and copy its output. `pipelock.example.yaml` must sit next to the compose (it does), and so must `overrides/`. For the nightly dump, schedule `backup-db.sh` (step 6); to report it to Uptime Kuma, put a push monitor URL in `backups/.kuma-push-url`. |
-| **snapotter** | Create `/mnt/hdd/docker/snapotter/{models,ai,workspace}`, or change the paths. Needs `/dev/dri`. |
 | **nextcloud-aio** | Fix `NEXTCLOUD_DATADIR`. Don't rename the container or volume, because AIO depends on those names. Start it, open `https://<SERVER-IP>:8080`, save the passphrase **somewhere safe outside the repo**, and enter `nextcloud.yourdomain.dedyn.io` as the domain. Remove `NEXTCLOUD_ADDITIONAL_APKS`/`devices` if there is no Intel iGPU. |
-| **gptwol** | Nothing (host network, port 5000). Enable `ENABLE_LOGIN` if it's reachable from outside your LAN. |
-| **smart-plug** | Built locally (`docker compose up -d --build`). Before the first start, get the plug's Tuya local key and create `data/config.json`, as described in `smart-plug/README.md`. `data/` holds that key, so never commit it. |
 | **evejs** | Not a plain `up -d`. Put the EVE.js release `.zip` in the folder and run `./manage.sh`, choosing **f** for a fresh install. The script patches `compose.yaml` and builds the image. In its final message, replace `192.168.0.214` with `<SERVER-IP>`. |
 | **w101server** | Not a plain `up -d`. Edit `SERVER_IP=` in `setup.sh`, place your wiztype `.json` type dump next to it, then run `./setup.sh`. It clones and builds Imlight and writes the compose. |
 

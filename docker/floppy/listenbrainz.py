@@ -103,7 +103,18 @@ def _make_api_request(path: str, params: dict[str, Any]) -> dict[str, Any]:
             )
             raise LastFMAPIError(msg)
 
-        return response.json()
+        try:
+            return response.json()
+        except ValueError as e:
+            # ListenBrainz sometimes answers 200 with an empty or HTML page.
+            # Only an API error marks the import run as failed; anything else
+            # would leave it "running" forever.
+            logger.warning("ListenBrainz sent an unreadable response: %s", e)
+            if attempt < MAX_RETRIES - 1:
+                time.sleep(2**attempt)
+                continue
+            msg = "ListenBrainz sent an unreadable response"
+            raise LastFMAPIError(msg) from e
 
     msg = "Max retries exceeded"
     raise LastFMAPIError(msg)
