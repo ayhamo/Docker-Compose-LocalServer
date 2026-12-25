@@ -32,7 +32,9 @@ Only these ports are published on the host. Everything else stays internal on `p
 | **8443** | AdGuard web UI (HTTPS) | Required: the AdGuard healthcheck probes `https://127.0.0.1:8443` |
 | 8080 | Nextcloud AIO mastercontainer admin | Fixed by AIO |
 | 11000 | Nextcloud AIO Apache | NPM forwards to this |
-| 26000–26003, 5222, 40110–40111 | EVE.js | |
+| 8123 | Home Assistant (host network) | |
+| 1883, 5580, 8081, 8082 | Mosquitto, Matter server, OpenThread border router | On `127.0.0.1` only |
+| 26000–26003, 26400, 5222, 40110–40111 | EVE.js | |
 | 12000, 12333, 12500 | W101 server | |
 
 ---
@@ -77,7 +79,7 @@ docker compose version
 ### 1.2 Global Docker settings: log rotation and DNS
 
 - **Logs:** every container gets small rotated logs.
-- **DNS:** containers resolve through AdGuard, with `1.1.1.1` as fallback while AdGuard is down.
+- **DNS:** containers resolve through AdGuard, with `1.1.1.1` as fallback during setup. If your public DNS points `*.yourdomain` at another machine, such as the Oracle gateway, remove the fallback once AdGuard runs (step 3). Otherwise containers get that address whenever AdGuard restarts.
 - **No live-restore:** it keeps containers running while Docker restarts, but containers that mount `/var/run/docker.sock` (Dockhand, Nextcloud AIO) then keep the old socket and lose Docker until they are restarted. Here a Docker update restarts all containers instead.
 
 ```bash
@@ -279,6 +281,9 @@ Containers on `proxy-net` are reached by **container name**. Host-network apps a
 | dash | `dynacat` | 8080 |
 | pdf | `bentopdf` | 8080 |
 | radio | `radio-relay` | 8080 |
+| ha | `<SERVER-IP>` | 8123 |
+| zigbee | `zigbee2mqtt` | 8080 (no login of its own, so keep it off the internet) |
+| wardrowbe | `wardrobe-frontend` | 3000 (+ the include described in step 5) |
 
 Radio streams are then `https://radio.yourdomain.dedyn.io/<station>.mp3` (station names are in `navidrome/radio-relay/relay.py`); add them in Navidrome under **Radios**.
 
@@ -301,6 +306,10 @@ Every app is started with `cd /opt/docker/<app> && docker compose up -d`. Order 
 | **sparky-fitness** | `cp .env.example .env` and fill every `<CHANGE_ME…>` (`openssl rand -hex 32` for the two keys). Set `SPARKY_FITNESS_FRONTEND_URL` to your real `https://fitness.yourdomain.dedyn.io`. |
 | **sure** | `cp .env.example .env`, `chmod 600 .env`, and fill in `POSTGRES_PASSWORD` and `SECRET_KEY_BASE=$(openssl rand -hex 64)`. Never reuse a value from Sure's example files: Sure warns at boot when it sees one. For the three `ACTIVE_RECORD_ENCRYPTION_*` keys, run `docker compose run --rm --no-deps web bin/rails db:encryption:init` and copy its output. `pipelock.example.yaml` must sit next to the compose (it does), and so must `overrides/`. For the nightly dump, schedule `backup-db.sh` (step 6); to report it to Uptime Kuma, put a push monitor URL in `backups/.kuma-push-url`. |
 | **nextcloud-aio** | Fix `NEXTCLOUD_DATADIR`. Don't rename the container or volume, because AIO depends on those names. Start it, open `https://<SERVER-IP>:8080`, save the passphrase **somewhere safe outside the repo**, and enter `nextcloud.yourdomain.dedyn.io` as the domain. Remove `NEXTCLOUD_ADDITIONAL_APKS`/`devices` if there is no Intel iGPU. |
+| **wardrowbe** | `cp .env.example .env` and fill in the secrets and an OpenRouter key. The example sets up login through NPM: put your own name and the same `FORWARD_AUTH_SECRET` into `nginx-proxy-manager/data/nginx/custom/wardrowbe-auth.conf`, and include that file in the proxy host's `location /`. For the nightly dump, schedule `backup-db.sh` (step 6). |
+| **homeassistant** | Just start it. Then add NPM's network (`172.25.0.0/16` here; `docker network inspect proxy-net` shows yours) as a trusted proxy under Settings → System → Network → HTTP server. |
+| **zigbee2mqtt** | Put your stick's path from `/dev/serial/by-id/` into the compose. Create the MQTT users `homeassistant` and `zigbee2mqtt` in `mosquitto/config/passwd` with `mosquitto_passwd`. Copy `configuration.example.yaml` to `data/configuration.yaml`, and put the `zigbee2mqtt` password into `data/secret.yaml` as `password: …`. |
+| **otbr** | Needs a second stick with OpenThread RCP firmware. Put its path into the compose, and replace `enp4s0f1` with your network card's name in both services. |
 | **evejs** | Not a plain `up -d`. Put the EVE.js release `.zip` in the folder and run `./manage.sh`, choosing **f** for a fresh install. The script patches `compose.yaml` and builds the image. In its final message, replace `192.168.0.214` with `<SERVER-IP>`. |
 | **w101server** | Not a plain `up -d`. Edit `SERVER_IP=` in `setup.sh`, place your wiztype `.json` type dump next to it, then run `./setup.sh`. It clones and builds Imlight and writes the compose. |
 
@@ -308,21 +317,23 @@ Every app is started with `cd /opt/docker/<app> && docker compose up -d`. Order 
 
 ## 6. Scheduled jobs
 
-These scripts run as your user (who is in the `docker` group). The first two finish before Backrest's nightly backup at 03:15, so the backup always holds a fresh Sure dump. Add them with `crontab -e`:
+These scripts run as your user (who is in the `docker` group). The first three finish before Backrest's nightly backup at 03:15, so the backup always holds fresh dumps. Add them with `crontab -e`:
 
 ```cron
 # AdGuard: load the renewed cert (if NPM renewed it)
 30 2 * * * /opt/docker/adguardhome/cert-reload.sh >> /opt/docker/adguardhome/cert-reload.log 2>&1
 # Sure database dump before Backrest (03:15)
 50 2 * * * /opt/docker/sure/backup-db.sh >> /opt/docker/sure/backups/backup-db.log 2>&1
+# Wardrowbe database dump before Backrest (03:15). The argument is an Uptime Kuma push URL
+55 2 * * * /opt/docker/wardrowbe/backup-db.sh "https://uptimekuma.yourdomain.dedyn.io/api/push/<TOKEN>" >> /opt/docker/wardrowbe/backups/backup-db.log 2>&1
 # radio-relay is built locally, so nothing updates it: test it weekly, rebuild it on the first Monday of the month
 # (rolls back if the new build fails). The argument is an Uptime Kuma push URL; give the monitor an 8-day interval.
 15 5 * * 1 /opt/docker/navidrome/radio-relay-rebuild.sh "https://uptimekuma.yourdomain.dedyn.io/api/push/<TOKEN>" >> /opt/docker/navidrome/radio-relay-rebuild.log 2>&1
 ```
 
 ```bash
-chmod +x /opt/docker/adguardhome/cert-reload.sh /opt/docker/sure/backup-db.sh /opt/docker/navidrome/radio-relay-rebuild.sh
-mkdir -p /opt/docker/sure/backups
+chmod +x /opt/docker/adguardhome/cert-reload.sh /opt/docker/sure/backup-db.sh /opt/docker/wardrowbe/backup-db.sh /opt/docker/navidrome/radio-relay-rebuild.sh
+mkdir -p /opt/docker/sure/backups /opt/docker/wardrowbe/backups
 ```
 
 The host's own setup (all of `/etc`, every crontab, `/usr/local` scripts, public SSH keys, package lists) lives outside `/opt/docker`, so a root job copies it into `/opt/docker/host-config` just before Backrest. Password hashes and private keys are left out. Install the script and add it to root's crontab (`sudo crontab -e`); give its Uptime Kuma push monitor a 25-hour interval:
@@ -367,13 +378,3 @@ All containers should show `Up … (healthy)` or `Up`. If something isn't right:
 - **`adguard-cert-sync` logs "Files missing":** the `<CERT-ID>` in the compose is wrong (step 3.1).
 - **AdGuard fails with `bind: address already in use` on :53:** `systemd-resolved` is still running (step 1.3).
 - **NPM shows 502:** the target container isn't on `proxy-net`, or the port in the proxy host is wrong.
-
----
-
-## What was wrong in the previous version of this guide
-
-- It described a **certbot container inside the AdGuard stack** writing to `adguardhome/certs`, with the cert then uploaded into NPM as a custom certificate. The real flow is the opposite: **NPM issues the wildcard cert via deSEC**, and AdGuard's `cert-sync` copies it out of `nginx-proxy-manager/letsencrypt/live/<CERT-ID>/`.
-- It suggested AdGuard's web UI on **8080**, which collides with **Nextcloud AIO** (host 8080). It also left it on 3000. The UI now uses **8880** (HTTP) and **8443** (HTTPS), and 8443 is required by the healthcheck.
-- It never mentioned that the `npm-5` cert ID is specific to the original server.
-- It used the old `nginx/` folder name. The folder is now `nginx-proxy-manager/`.
-- It covered only NPM, AdGuard and Dockhand. It skipped `daemon.json`, freeing port 53, `.env` files and the per-app prep above.
