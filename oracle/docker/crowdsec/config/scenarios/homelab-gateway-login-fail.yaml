@@ -1,5 +1,5 @@
 # Homelab: 5 failed logins at the home apps behind the gateway, at any pace (one count leaks away only
-# every 30 days) -> 6-month ban (profiles.yaml). Only one person logs in there, so there is no guessing.
+# every 30 days) -> normal ban (profiles.yaml). Only someone already signed in with Pocket ID gets this far.
 # Counted: a wrong password at a login endpoint, answered 401 by the app itself (Traefik's server URL is set;
 # the gateway's own "log in with Pocket ID first" 401 has "-" and never counts): Immich /api/auth/login,
 # SparkyFitness /api/auth/sign-in/email, Navidrome-style web /auth/login. Other 401s (expired tokens, WebDAV

@@ -1,11 +1,11 @@
-# Homelab: failed logins at the home apps behind the gateway -> 6-month ban (4380 h).
-# Only one person logs in there; home's IP and Tailscale are allowlisted. Unban: cscli decisions delete --ip <ip>
-name: homelab_login_6months
+# My phone's mobile network (O2, AS6805). Its addresses are shared and change all the time, so a long ban mostly
+# locks me out. 10 minutes stops a scan, and a scanner that goes on is banned again at once.
+name: homelab_own_mobile_network
 filters:
- - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetScenario() == "homelab/gateway-login-fail"
+ - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.Source.AsNumber == "6805"
 decisions:
  - type: ban
-   duration: 4380h
+   duration: 10m
 on_success: break
 ---
 name: default_ip_remediation

@@ -1,0 +1,37 @@
+# My own apps load many things at once (SparkyFitness: over 60 requests when a workout opens), and
+# CrowdSec's crawler rule took that for a scan and banned the phone's mobile IP for 4 hours.
+# Requests that can only come from me, or that never got past the gateway's login, don't count towards a ban.
+# traefik_server_url is the app's address when the gateway let the request in, and "-" when it refused.
+name: homelab/own-apps
+description: "Don't count requests of my own signed-in apps as an attack"
+filter: "evt.Meta.service == 'http' && evt.Meta.log_type in ['http_access-log', 'http_error-log']"
+whitelist:
+  reason: "own app, signed in"
+  expression:
+    # 1. "-app" addresses: no request exists without the phone's client certificate. Only 421 can come from
+    #    someone without it (asking for this address through another one's connection), so 421 still counts.
+    - >-
+      evt.Meta.traefik_router_name endsWith '-mTLS-router@http' && evt.Meta.http_status != '421'
+    # 2. Websites behind Pocket ID: the gateway let it in, so the login was passed.
+    #    Not the login pages: some are open, and wrong passwords there must count (homelab/gateway-login-fail).
+    - >-
+      evt.Meta.traefik_router_name matches '^[0-9]+-(BentoPDF|Floppy|Sure|SparkyFitness|Immich|Wardrowbe|Dynacat|Home-Assistant)-Home-router@http$' &&
+      evt.Parsed.traefik_server_url not in ['', '-'] &&
+      not (lower(evt.Meta.http_path) matches '^/(api/)?auth(/|$)|^/api/google_assistant|^/\\.well-known')
+    # 3. Same websites after the login has expired: an open page keeps asking and gets refused at the gateway.
+    #    Only plain API paths; a dot (.env, .php, .git) or anything outside /api/ still counts.
+    - >-
+      evt.Meta.traefik_router_name matches '^[0-9]+-(Floppy|Sure|SparkyFitness|Immich|Wardrowbe|Dynacat|Home-Assistant)-Home-router@http$' &&
+      evt.Parsed.traefik_server_url == '-' && evt.Meta.http_status in ['401', '302'] &&
+      evt.Meta.http_path matches '^/api/[A-Za-z0-9_/-]+([?]|$)'
+    # 4. Nextcloud apps syncing files: Nextcloud answers 401 there without a valid app password.
+    - >-
+      evt.Meta.traefik_router_name endsWith '-Nextcloud-Home-router@http' &&
+      evt.Parsed.traefik_server_url not in ['', '-'] &&
+      evt.Meta.http_status in ['200', '201', '204', '206', '207', '304', '404'] &&
+      evt.Meta.http_path matches '^/remote\\.php/(dav/(files|uploads|photos|calendars|addressbooks|trashbin|versions)|webdav)/|^(/index\\.php)?/core/preview'
+    # 5. Nextcloud website: every address that isn't open to its apps needs Pocket ID.
+    - >-
+      evt.Meta.traefik_router_name endsWith '-Nextcloud-Home-router@http' &&
+      evt.Parsed.traefik_server_url not in ['', '-'] &&
+      not (evt.Meta.http_path matches '^/(remote\\.php|ocs/|status\\.php|\\.well-known|(index\\.php/)?(login|core/preview|avatar|apps/[^?]*/api/))')
