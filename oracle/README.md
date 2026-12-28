@@ -175,6 +175,7 @@ All times Europe/Berlin. The slots match the home server ([schedule](../README.m
 | 05:00, and 90 s after boot | Reboot check → Kuma "Oracle reboot needed" ([`host/reboot-needed.sh`](host/reboot-needed.sh)) | user crontab |
 | Mon 05:15 | radio-relay: weekly test, monthly rebuild with rollback, as on the home server ([`radio-relay-rebuild.sh`](../docker/navidrome/radio-relay-rebuild.sh)) | user crontab |
 | 07:20 | Disk space of `/` → Kuma "Oracle disk space", down at 85% used | user crontab |
+| Hourly at :25 | Idle limit → Kuma "Oracle idle limit", down when memory in use is under 22% or `oracle-keepalive` is not running (Oracle can reclaim an idle VM, see `oracle-keepalive`) | user crontab |
 | Every 5 min | Home IP trust: when home's internet IP changes, swaps it in Traefik's rules, Pangolin's rules and CrowdSec's allowlist ([`host/home-ip-trust.py`](host/home-ip-trust.py)) | root crontab |
 | Hourly | Snapper snapshots of `/` and `/opt/docker` | systemd |
 | Weekly | SSD trim | systemd `fstrim.timer` |
@@ -276,6 +277,8 @@ Crontab of `ubuntu`
 @reboot sleep 90 && /opt/docker/reboot-needed.sh "http://<TAILSCALE-IP>:3001/api/push/<TOKEN>" >/dev/null 2>&1
 # Disk space of / -> Kuma "Oracle disk space" (down at 85% used, like home's disk-health.sh)
 20 7 * * * u=$(df --output=pcent / | tail -1 | tr -dc 0-9); s=up; [ "$u" -ge 85 ] && s=down; curl -fsS -m 10 -G -o /dev/null "http://<TAILSCALE-IP>:3001/api/push/<TOKEN>" --data-urlencode "status=$s" --data-urlencode "msg=/ is $u percent used"
+# Oracle idle limit -> Kuma "Oracle idle limit": down when memory in use is under 22 percent (Oracle reclaims at 20) or oracle-keepalive is not running
+25 * * * * m=$(awk '/^MemTotal/{t=$2}/^MemAvailable/{a=$2}END{print int((t-a)*100/t)}' /proc/meminfo); k=$(docker inspect -f '{{.State.Running}}' oracle-keepalive 2>/dev/null); s=up; { [ "$m" -ge 22 ] && [ "$k" = true ]; } || s=down; curl -fsS -m 10 -G -o /dev/null "http://<TAILSCALE-IP>:3001/api/push/<TOKEN>" --data-urlencode "status=$s" --data-urlencode "msg=memory $m percent used (limit 20), keepalive running: ${k:-no}"
 ```
 
 Crontab of `root`

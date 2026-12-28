@@ -26,6 +26,10 @@ services:
   sparkyfitness-server:
     image: ghcr.io/codewithcj/sparkyfitness-server:latest 
     container_name: sparkyfitness-server                 
+    healthcheck:          # the test comes from the image, only its timing is set here
+      interval: 600s
+      start_period: 60s
+      start_interval: 5s
     environment:
       SPARKY_FITNESS_LOG_LEVEL: ${SPARKY_FITNESS_LOG_LEVEL}
       ALLOW_PRIVATE_NETWORK_CORS: ${ALLOW_PRIVATE_NETWORK_CORS:-false}
@@ -73,6 +77,10 @@ services:
   sparkyfitness-frontend:
     image: ghcr.io/codewithcj/sparkyfitness-frontend:latest 
     container_name: sparkyfitness-frontend                  
+    healthcheck:          # the test comes from the image, only its timing is set here
+      interval: 600s
+      start_period: 60s
+      start_interval: 5s
     # use Nginx Proxy Manager
     # ports:
     #   - "3004:80" # Map host port 8080 to container port 80 (Nginx)

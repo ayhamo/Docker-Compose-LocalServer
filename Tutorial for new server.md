@@ -49,10 +49,10 @@ The home server's root SSD runs btrfs with zstd compression. Docker's data compr
 2. Run `mkfs.btrfs -L debian -U <old root UUID> <root partition>`. Reusing the UUID keeps GRUB's EFI stub and other references valid.
 3. Create the subvolumes `@`, `@home`, `@opt-docker`, `@containerd`, `@docker`, `@log` and `@swap`. Mount them at `/`, `/home`, `/opt/docker`, `/var/lib/containerd`, `/var/lib/docker`, `/var/log` and `/swap`, then copy the system back.
 4. Make the swapfile: `btrfs filesystem mkswapfile --size 8g /swap/swapfile`.
-5. Write one `fstab` line per subvolume, for example:
+5. Write one `fstab` line per subvolume, for example (`commit=120` flushes ordinary writes every 2 minutes instead of 30 seconds, to save SSD wear; a power cut can lose up to that much, databases flush their own writes at once):
    ```
-   UUID=<uuid> /           btrfs subvol=@,compress=zstd:1,noatime           0 0
-   UUID=<uuid> /opt/docker btrfs subvol=@opt-docker,compress=zstd:1,noatime 0 0
+   UUID=<uuid> /           btrfs subvol=@,compress=zstd:1,noatime,commit=120           0 0
+   UUID=<uuid> /opt/docker btrfs subvol=@opt-docker,compress=zstd:1,noatime,commit=120 0 0
    /swap/swapfile none swap sw 0 0
    ```
 6. In a chroot, run:

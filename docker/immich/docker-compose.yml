@@ -35,6 +35,9 @@ services:
     restart: always
     healthcheck:
       disable: false
+      interval: 600s
+      start_period: 60s
+      start_interval: 5s
 
     networks:
       - default # to talk to other internal services
@@ -62,6 +65,9 @@ services:
     restart: always
     healthcheck:
       disable: false
+      interval: 600s
+      start_period: 60s
+      start_interval: 5s
 
   redis:
     # Hardening: no privilege escalation, only the Linux capabilities this service needs
@@ -77,6 +83,9 @@ services:
     image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
     healthcheck:
       test: redis-cli ping | grep -q PONG || exit 1
+      interval: 600s
+      start_period: 60s
+      start_interval: 5s
     restart: always
 
   database:

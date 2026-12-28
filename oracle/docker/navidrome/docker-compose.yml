@@ -130,6 +130,7 @@ services:
     build: ./radio-relay
     image: radio-relay:local
     container_name: radio-relay
+    init: true                                    # cleans up finished ffmpeg and test processes
     labels:
       - dockhand.update=false                     # built here (radio-relay:local): no registry to check, Dockhand got 401
     restart: unless-stopped

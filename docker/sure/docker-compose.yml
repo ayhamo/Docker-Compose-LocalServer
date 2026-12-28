@@ -45,10 +45,11 @@ services:
       - "0.0.0.0:8888"
     healthcheck:
       test: ["CMD", "/pipelock", "healthcheck", "--addr", "127.0.0.1:8888"]
-      interval: 10s
+      interval: 600s
       timeout: 5s
       retries: 3
-      start_period: 30s
+      start_period: 60s
+      start_interval: 5s
     networks:
       - sure_net
 
@@ -118,9 +119,11 @@ services:
       <<: *db_env
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
-      interval: 5s
+      interval: 600s
       timeout: 5s
       retries: 5
+      start_period: 60s
+      start_interval: 5s
     networks:
       - sure_net
 
@@ -139,13 +142,16 @@ services:
     image: redis:latest
     container_name: sure-redis
     restart: unless-stopped
+    command: ["redis-server", "--save", "3600 1"]   # save to disk hourly; the default rewrote the whole file every 5 minutes
     volumes:
       - ./redis-data:/data
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
-      interval: 5s
+      interval: 600s
       timeout: 5s
       retries: 5
+      start_period: 60s
+      start_interval: 5s
     networks:
       - sure_net
 

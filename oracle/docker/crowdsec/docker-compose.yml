@@ -7,6 +7,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: Europe/Berlin
+      USE_WAL: "true"               # SQLite write-ahead log: without it, blocklist imports can block the API
       COLLECTIONS: "crowdsecurity/traefik crowdsecurity/base-http-scenarios crowdsecurity/http-cve crowdsecurity/whitelist-good-actors"
     ports:
       - "127.0.0.1:8080:8080"     # local API, only for the firewall bouncer on this host

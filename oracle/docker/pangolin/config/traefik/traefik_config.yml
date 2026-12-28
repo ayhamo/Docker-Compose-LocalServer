@@ -24,6 +24,7 @@ certificatesResolvers:
         resolvers: ["ns1.desec.io:53", "ns2.desec.org:53"]
       email: "you@example.com"
       storage: "/letsencrypt/acme.json"
+      keyType: EC256                  # small key: each new connection costs far less CPU than with the default RSA4096
 entryPoints:
   web:
     address: ":80"

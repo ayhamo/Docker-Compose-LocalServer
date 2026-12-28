@@ -2,6 +2,7 @@ services:
   adguardhome:
     image: adguard/adguardhome:latest
     container_name: adguardHome
+    init: true        # cleans up the health check's finished processes
     restart: unless-stopped
     hostname: ayham
     # RECOMMENDED: Uses your host's native network stack. 

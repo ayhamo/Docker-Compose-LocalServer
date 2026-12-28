@@ -18,10 +18,14 @@ services:
       - TZ=Europe/Berlin
       - PUID=1000   # owner of config/: the editor saves dynacat.yml as this user
       - PGID=1000
+      - IMAGE_CACHE_MAX_SIZE=100MB   # news photos: the default keeps up to 1 GB for 30 days
+      - IMAGE_CACHE_MAX_IDLE=2d
     volumes:
       - /opt/docker/dynacat/config:/app/config
       - /opt/docker/dynacat/assets:/app/assets
       - /mnt/hdd:/mnt/hdd:ro
+    tmpfs:
+      - /app/.cache:size=128m      # photo cache in RAM, so news photos don't wear the SSD
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
       interval: 600s

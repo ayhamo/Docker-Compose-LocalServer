@@ -23,9 +23,11 @@ services:
       - /mnt/hdd/music:/music
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:4533/ping"]
-      interval: 30s
+      interval: 600s
       timeout: 10s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     networks:
       - proxy-net
       - default
@@ -44,9 +46,11 @@ services:
       - ./audiomuse-db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U audiomuse -d audiomusedb"]
-      interval: 5s
+      interval: 600s
       timeout: 5s
       retries: 5
+      start_period: 60s
+      start_interval: 5s
     networks:
       - default
 
@@ -74,9 +78,11 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8000/"]
-      interval: 30s
+      interval: 600s
       timeout: 10s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     networks:
       - proxy-net
       - default
@@ -104,9 +110,11 @@ services:
     healthcheck:
       # The worker doesn't have a web server, so we check if the python process is running
       test: ["CMD-SHELL", "ps aux | grep -v grep | grep python || exit 1"]
-      interval: 30s
+      interval: 600s
       timeout: 10s
       retries: 3
+      start_period: 60s
+      start_interval: 5s
     networks:
       - default
 
@@ -121,6 +129,7 @@ services:
     build: ./radio-relay
     image: radio-relay:local
     container_name: radio-relay
+    init: true                                    # cleans up finished ffmpeg and test processes
     labels:
       - dockhand.update=false                     # built here (radio-relay:local): no registry to check, Dockhand got 401
     restart: unless-stopped

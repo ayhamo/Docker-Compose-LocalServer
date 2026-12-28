@@ -43,6 +43,10 @@ services:
       - ALL
     image: ghcr.io/tarampampam/error-pages:4
     container_name: error-pages
+    healthcheck:          # the test comes from the image, only its timing is set here
+      interval: 600s
+      start_period: 60s
+      start_interval: 5s
     restart: unless-stopped
     environment:
       ROTATION_MODE: random-on-each-request
