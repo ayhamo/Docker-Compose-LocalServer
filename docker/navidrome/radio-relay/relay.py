@@ -12,7 +12,6 @@ STATIONS = {
     "kuwait-fm": "https://kwtkrdota.cdn.mangomolo.com/kfmrdo/kfmrdo.stream_aac/chunklist.m3u8",
     "kuwait-quran": "https://kwtkrdota.cdn.mangomolo.com/qrrdo/qrrdo.stream_aac/chunklist.m3u8",
     "kuwait-thikr": "https://kwtkrdota.cdn.mangomolo.com/daraerdo/daraerdo.stream_aac/chunklist.m3u8",
-    "marina-fm": "http://ffs3.gulfsat.com/MARINA-FM-904/tracks-a1/mono.m3u8",
 }
 
 

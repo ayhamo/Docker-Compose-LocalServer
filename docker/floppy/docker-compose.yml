@@ -2,7 +2,7 @@ services:
   floppy:
     # Pinned to the build that runs (Floppy publishes dev builds as :latest, and the files below replace its own code):
     # update on purpose, then re-check the overrides against the new code
-    image: ghcr.io/dannyvfilms/floppy:latest@sha256:15aea9e0c14d457696d5a45a7b1bf4255d34b98e06a868fdbe28cf4c4df0995e
+    image: ghcr.io/dannyvfilms/floppy:latest@sha256:16848476e8d3c68e8e5e6c2de8ea1f3270df736ac1f0e128b82605115d28c765
     container_name: floppy
     restart: unless-stopped
     depends_on:
